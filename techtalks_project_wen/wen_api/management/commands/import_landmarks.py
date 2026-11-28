@@ -12,14 +12,13 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from wen_api.models import Landmark, LandmarkAlias
+from wen_api.text import normalize_phrase
 
 DEFAULT_CSV = Path(__file__).resolve().parents[2] / "data" / "landmarks.csv"
 ALIAS_COLUMNS = ["name", "name_ar", "name_en", "alt_name", "brand"]
 
 
-def normalize(text):
-    # lowercase + collapse extra spaces, so "AUB  Gate" == "aub gate"
-    return " ".join(text.lower().split())
+
 
 
 class Command(BaseCommand):
@@ -56,7 +55,7 @@ class Command(BaseCommand):
             for column in ALIAS_COLUMNS:
                 for value in row[column].split(";"):  # OSM puts several alt names as "a;b"
                     value = value.strip()
-                    key = normalize(value)
+                    key = normalize_phrase(value)
                     if key and key not in seen:
                         seen.add(key)
                         alias_rows.append((landmark, value, key))
