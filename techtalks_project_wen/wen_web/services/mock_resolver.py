@@ -156,7 +156,7 @@ class MockLandmarkResolver(LandmarkResolver):
     def get_landmark(self, landmark_id: str) -> Landmark | None:
         return self._landmarks.get(landmark_id)
 
-    def resolve(self, text: str) -> Resolution:
+    def resolve(self, text: str, near: tuple[float, float] | None = None) -> Resolution:
         words = tokenize(text)
         best: dict[str, tuple[float, int, int, int]] = {}  # id -> (score, start, end, alias len)
         for lid, alias in self._aliases:
