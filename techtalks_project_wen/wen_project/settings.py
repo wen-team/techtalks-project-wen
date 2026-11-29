@@ -24,9 +24,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = bool(os.environ.get("DEBUG", default=0))
+DEBUG = os.environ.get("DEBUG", "0").strip().lower() in ("1", "true", "yes")
 
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS").split(" ")
+ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost 127.0.0.1").split()
 
 
 # Application definition
@@ -55,7 +55,9 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
-
+# OpenStreetMap tile servers refuse requests that carry no Referer header.
+# This sends only the site origin (never the path) to other sites.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 ROOT_URLCONF = 'wen_project.urls'
 
 TEMPLATES = [
@@ -157,12 +159,17 @@ DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Wen <no-reply@wen.loc
 # Swap for the real backend once wen_api exposes the endpoints (see wen_web/services/).
 WEN_SERVICE_BACKEND = os.environ.get('WEN_SERVICE_BACKEND', 'mock')
 WEN_MOCK_DATA_DIR = BASE_DIR / 'media' / 'wen_dev'
+# Where the real repository keeps photos and voice notes (private, never served directly).
+WEN_MEDIA_DIR = BASE_DIR / 'media' / 'wen_cards'
+# "db" = PostgreSQL address store (wen_api.repository). Falls back to WEN_SERVICE_BACKEND.
+WEN_REPOSITORY_BACKEND = os.environ.get('WEN_REPOSITORY_BACKEND', WEN_SERVICE_BACKEND)
+WEN_RESOLVER_BACKEND = os.environ.get('WEN_RESOLVER_BACKEND', WEN_SERVICE_BACKEND)
 WEN_MAP_TILES = {
     'url': os.environ.get(
         'WEN_MAP_TILE_URL',
         'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
     ),
-    'attribution': '&copy; OpenStreetMap contributors &copy; CARTO',
+        'attribution': '&copy; OpenStreetMap contributors',
 }
 
 # Default primary key field type
@@ -175,4 +182,8 @@ REST_FRAMEWORK = {
         'rest_framework.renderers.JSONRenderer',
         'rest_framework.renderers.BrowsableAPIRenderer',
     ],
+    'DEFAULT_THROTTLE_RATES': {
+        'resolve': '30/min',  # POST /api/landmarks/resolve/
+        'card': '60/min',     # token endpoints (per IP): slows token guessing
+    },
 }

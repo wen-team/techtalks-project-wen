@@ -54,7 +54,7 @@ class ResolverTests(TestCase):
         self.assertEqual(extract_hints("البناية الخضرا، الطابق الأرضي"), {"floor": "0", "building_color": "green"})
 
 
-@override_settings(WEN_SERVICE_BACKEND="mock")
+@override_settings(WEN_SERVICE_BACKEND="mock", WEN_REPOSITORY_BACKEND="mock", WEN_RESOLVER_BACKEND="mock")
 class FlowTests(TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
