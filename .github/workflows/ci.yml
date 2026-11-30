@@ -67,7 +67,7 @@ jobs:
         run: docker compose --env-file .env.dev run --rm -T web python manage.py migrate
 
       - name: Run automated tests with coverage
-        run: docker compose --env-file .env.dev run --rm -T web sh -c "coverage run --source=wen_api,wen_users,wen_web manage.py test --verbosity=2 && coverage report -m"
+        run: docker compose --env-file .env.dev run --rm -T web sh -c "coverage run --source=wen_api,wen_users,wen_web manage.py test --verbosity=2 && coverage report -m --omit='*/tests.py,*/migrations/*' --fail-under=90"
 
       - name: Show logs on failure
         if: failure()
