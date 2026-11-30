@@ -12,7 +12,11 @@ from django.utils import timezone
 # Absolute imports on purpose: views import "wen_web.services", and the cached
 # repository must be the same object the views use.
 from wen_web.services import get_repository, get_resolver
-from wen_web.services.mock_resolver import MockLandmarkResolver, detect_language, extract_hints
+from wen_web.services.mock_resolver import (
+    MockLandmarkResolver,
+    detect_language,
+    extract_hints,
+)
 
 TINY_JPEG = (
     b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xdb\x00C\x00" + b"\x08" * 64

@@ -163,7 +163,7 @@ class MockLandmarkResolver(LandmarkResolver):
             n = len(alias)
             alias_str = " ".join(alias)
             short = n == 1 and len(alias_str) <= 4
-            for i in range(0, len(words) - n + 1):
+            for i in range(len(words) - n + 1):
                 window = words[i : i + n]
                 window_str = " ".join(t for t, _, _ in window)
                 if short:

@@ -8,7 +8,8 @@ and registering them in ``wen_web.services.get_*``.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import BinaryIO, Iterable
+from collections.abc import Iterable
+from typing import BinaryIO
 
 from .types import AddressCard, Landmark, OwnerStats, Resolution
 
