@@ -1,5 +1,10 @@
 # NLP Pipeline
 
-- Normalize and remove arabizi text and force into standard arabic or translate.
-- Force text to be translated (transliteration is not necessary) to be completely arabic, english, or french (if time allows).
-- Extract main landmark(s) for query, return a list and prompt user for confirmation if more than one landmark is extracted.
+## Overview
+- This pipeline is optimized for MSA (standard) arabic and code-switched arabizi with french and english.
+- Most people use either MSA or arabizi with English, but French will be included if time allows.
+- Dev and test datasets are pre-annotated with Gemini, need to validate manually later.
+
+## Test Data Preparation
+
+- Test data will be prepared from templates and real sentences (scraped from reddit, instagram, and other social media)

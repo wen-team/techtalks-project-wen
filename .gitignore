@@ -226,3 +226,10 @@ techtalks_project_wen/media/
 techtalks_project_wen/staticfiles/
 # Compiled Arabic translations are committed on purpose
 !techtalks_project_wen/wen_web/locale/*/LC_MESSAGES/*.mo
+
+#ignore scratch files
+scratch.py
+
+# sensitive real data
+ner_train*
+twitter_leb.csv
