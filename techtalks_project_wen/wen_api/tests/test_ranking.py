@@ -1,8 +1,8 @@
 from django.contrib.gis.geos import Point
 from django.test import TestCase
 
-from .models import Landmark, LandmarkAlias
-from .ranking import normalize, rank_landmarks
+from wen_api.models import Landmark, LandmarkAlias
+from wen_api.ranking import normalize, rank_landmarks
 
 
 def make_landmark(name, area, category, lon, lat, aliases=()):

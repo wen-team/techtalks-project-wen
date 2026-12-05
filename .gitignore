@@ -226,3 +226,6 @@ techtalks_project_wen/media/
 techtalks_project_wen/staticfiles/
 # Compiled Arabic translations are committed on purpose
 !techtalks_project_wen/wen_web/locale/*/LC_MESSAGES/*.mo
+
+# Geofabrik OSM extracts (PW-24): too big for git, download them
+*.osm.pbf
