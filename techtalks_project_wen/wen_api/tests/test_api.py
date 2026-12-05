@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from wen_api.tests import make_landmark
+from wen_api.tests.test_resolver import make_landmark
 from wen_web.services import get_repository, get_resolver
 from wen_web.services.types import Pin
 
