@@ -164,6 +164,10 @@ WEN_MEDIA_DIR = BASE_DIR / 'media' / 'wen_cards'
 # "db" = PostgreSQL address store (wen_api.repository). Falls back to WEN_SERVICE_BACKEND.
 WEN_REPOSITORY_BACKEND = os.environ.get('WEN_REPOSITORY_BACKEND', WEN_SERVICE_BACKEND)
 WEN_RESOLVER_BACKEND = os.environ.get('WEN_RESOLVER_BACKEND', WEN_SERVICE_BACKEND)
+# Landmark NER (wen_nlp). "mock" returns the model's output shape until its API exists.
+WEN_NLP_BACKEND = os.environ.get('WEN_NLP_BACKEND', 'mock')
+# Seconds the mock NER waits per request, e.g. 3, to try the loading state. 0 in normal use.
+WEN_MOCK_NLP_DELAY = float(os.environ.get('WEN_MOCK_NLP_DELAY', '0') or 0)
 WEN_MAP_TILES = {
     'url': os.environ.get(
         'WEN_MAP_TILE_URL',

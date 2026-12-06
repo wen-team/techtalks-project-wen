@@ -8,6 +8,8 @@ storage and resolution backends can change without touching templates or views.
                       gazetteer, address cards kept in a JSON file under
                       ``settings.WEN_MOCK_DATA_DIR``. The UI labels this mode clearly.
 ``WEN_RESOLVER_BACKEND`` / ``WEN_REPOSITORY_BACKEND`` override it per part ("mock" or "db").
+``WEN_NLP_BACKEND``: "mock" until the NER model has an API (see services/nlp.py).
+``WEN_MOCK_NLP_DELAY``: seconds the mock NER waits per call, to try the loading state.
 """
 
 from functools import lru_cache
@@ -16,6 +18,7 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import AddressRepository, LandmarkResolver
+from .nlp import LandmarkNER
 
 
 def backend_name() -> str:
@@ -60,3 +63,18 @@ def get_repository() -> AddressRepository:
 
         return DbAddressRepository()
     raise ImproperlyConfigured(f"Unknown WEN_REPOSITORY_BACKEND: {name!r}")
+
+
+def nlp_backend_name() -> str:
+    return getattr(settings, "WEN_NLP_BACKEND", "mock")
+
+
+@lru_cache(maxsize=1)
+def get_ner_predictor() -> LandmarkNER:
+    """Landmark NER with the same output as wen_nlp's LandmarkNERPredictor.predict()."""
+    name = nlp_backend_name()
+    if name == "mock":
+        from .nlp import MockLandmarkNERPredictor
+
+        return MockLandmarkNERPredictor(delay_seconds=getattr(settings, "WEN_MOCK_NLP_DELAY", 0))
+    raise ImproperlyConfigured(f"Unknown WEN_NLP_BACKEND: {name!r}")

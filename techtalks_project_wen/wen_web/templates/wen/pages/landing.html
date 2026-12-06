@@ -47,17 +47,21 @@
       <div class="map demo__map" style="--map-h: 230px">
         <div class="map__canvas" x-ref="canvas" dir="ltr"></div>
         <p class="map__fallback" x-show="mapFailed" x-cloak>{% translate "The map couldn't load. Directions and photos are still below." %}</p>
+        <div class="map__loading" x-show="loading" x-cloak aria-hidden="true"><span class="map__chip"><span class="spinner spinner--sm"></span>{% translate "Locating the landmark…" %}</span></div>
       </div>
-      <div class="demo__result" aria-live="polite">
+      <div class="demo__result" aria-live="polite" :aria-busy="loading.toString()">
+        <div class="resolving__skeleton" x-show="loading && !result" aria-hidden="true">
+          <div class="skeleton-choice"><span class="skeleton skeleton--dot"></span><span class="skeleton-choice__lines"><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span></div>
+        </div>
         <template x-if="error"><p class="field__error">{% icon "triangle-alert" 15 %}<span x-text="error"></span></p></template>
         <template x-if="result && top">
-          <ol class="route demo__route">
+          <ol class="route demo__route" :class="{ 'is-stale': loading }">
             <li class="route__step" :class="top.quality === 'strong' ? 'route__step--landmark' : 'route__step--uncertain'">
               <span class="route__node">{% icon "map-pin" %}</span>
               <div class="route__body">
                 <p class="route__kicker"><span x-text="t.match[top.quality]"></span> · <span x-text="t.languages[result.language]"></span></p>
                 <p class="route__title" x-text="name(top.landmark)"></p>
-                <p class="route__text">{% translate "Matched" %} “<span dir="auto" x-text="top.matched_text"></span>”</p>
+                <p class="route__text">{% translate "Primary landmark" %} “<span dir="auto" x-text="primaryText || top.matched_text"></span>”</p>
               </div>
             </li>
             <li class="route__step route__step--door" x-show="result.hints.floor || result.hints.building_color">

@@ -50,5 +50,12 @@
     <a class="btn btn--ghost" href="{% url 'web:address_detail' card.id %}">{% translate "Cancel" %}</a>
     <button type="submit" class="btn btn--primary btn--lg" :class="{ 'is-loading': submitting }">{% translate "Save changes" %}</button>
   </div>
+  <div class="saving" x-show="submitting" x-cloak role="status" aria-live="polite">
+    <div class="saving__box">
+      <span class="spinner spinner--lg" aria-hidden="true"></span>
+      <strong>{% translate "Saving your address card" %}</strong>
+      <span class="text-sm muted">{% translate "Photos and voice notes can take a moment to upload on a slow connection." %}</span>
+    </div>
+  </div>
 </form>
 {% endblock %}
