@@ -6,7 +6,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from django.utils.translation import gettext as _
 
-from ..services import get_resolver
+from ..services import get_ner_predictor, get_resolver
+from ..services.nlp import primary_landmark
 from ..services.types import AddressCard, Pin
 from .common import map_payload
 
@@ -56,4 +57,23 @@ def resolve_api(request):
         return JsonResponse({"error": "too_short"}, status=422)
     if len(text) > MAX_DESCRIPTION:
         return JsonResponse({"error": "too_long"}, status=422)
-    return JsonResponse(get_resolver().resolve(text).to_dict())
+    return JsonResponse(resolve_payload(text))
+
+
+def resolve_payload(text: str) -> dict:
+    """Resolver candidates + the NER prediction + the primary landmark, as one JSON body.
+
+    ``nlp`` is the NER output unchanged (same keys as wen_nlp's LandmarkNERPredictor).
+    ``primary_landmark`` is the landmark to navigate to; its candidate is moved first.
+    """
+    predictor = get_ner_predictor()
+    prediction = predictor.predict(text)
+    resolution = get_resolver().resolve(text)
+    primary = primary_landmark(prediction, resolution)
+    payload = resolution.to_dict()
+    if primary and primary["landmark_id"]:
+        payload["candidates"].sort(key=lambda c: c["landmark"]["id"] != primary["landmark_id"])
+    payload["nlp"] = {**prediction, "simulated": predictor.simulated}
+    payload["primary_landmark"] = primary
+    payload["simulated"] = payload["simulated"] or predictor.simulated
+    return payload

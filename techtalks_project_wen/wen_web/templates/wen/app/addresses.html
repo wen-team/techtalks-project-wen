@@ -12,12 +12,13 @@
 
 {% if total %}
 <form class="toolbar" method="get" action="{% url 'web:addresses' %}" role="search"
-      hx-get="{% url 'web:addresses' %}" hx-target="#results" hx-swap="outerHTML" hx-push-url="true"
+      hx-get="{% url 'web:addresses' %}" hx-target="#results" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#results, #search-spinner" hx-sync="this:replace"
       hx-trigger="input changed delay:300ms from:#search, change, submit">
   <div class="input-icon toolbar__search">
     {% icon "search" %}
     <label class="visually-hidden" for="search">{% translate "Search addresses" %}</label>
     <input class="input" type="search" id="search" name="q" value="{{ q }}" placeholder="{% translate 'Search by name, landmark or floor' %}" autocomplete="off" dir="auto">
+    <span class="spinner spinner--sm input-spinner htmx-indicator" id="search-spinner" aria-hidden="true"></span>
   </div>
   <div class="segmented" role="radiogroup" aria-label="{% translate 'Filter by link' %}">
     <label><input type="radio" name="status" value="all" {% if status == "all" %}checked{% endif %}>{% translate "All" %}</label>

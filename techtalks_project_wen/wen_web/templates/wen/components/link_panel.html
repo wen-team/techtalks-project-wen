@@ -32,15 +32,16 @@
       </div>
       {% endwith %}
       <div class="link-panel__manage cluster cluster--tight">
-        <form hx-post="{% url 'web:link_issue' card.id %}" hx-target="#link-panel" hx-swap="outerHTML" method="post" action="{% url 'web:link_issue' card.id %}">
+        <form hx-post="{% url 'web:link_issue' card.id %}" hx-target="#link-panel" hx-swap="outerHTML" method="post" action="{% url 'web:link_issue' card.id %}"
+              hx-disabled-elt="find button" x-data="{ busy: false }" @submit="busy = true">
           {% csrf_token %}<input type="hidden" name="lifetime" value="{{ link_form.lifetime.value|default:168 }}">
-          <button class="link-btn" type="submit">{% icon "rotate-ccw" 16 %}{% translate "Replace link" %}</button>
+          <button class="link-btn" type="submit" :aria-busy="busy.toString()"><span x-show="!busy">{% icon "rotate-ccw" 16 %}</span><span class="spinner spinner--sm" x-show="busy" x-cloak></span>{% translate "Replace link" %}</button>
         </form>
         <div x-data="confirmDialog">
           <button class="link-btn link-btn--danger" type="button" @click="open()">{% icon "link-2-off" 16 %}{% translate "Turn off link" %}</button>
           <dialog class="dialog" x-ref="dialog" aria-labelledby="revoke-title-{{ card.id }}">
             <form class="dialog__body" method="post" action="{% url 'web:link_revoke' card.id %}" id="revoke-form-{{ card.id }}"
-                  hx-post="{% url 'web:link_revoke' card.id %}" hx-target="#link-panel" hx-swap="outerHTML">
+                  hx-post="{% url 'web:link_revoke' card.id %}" hx-target="#link-panel" hx-swap="outerHTML" hx-disabled-elt="#revoke-submit-{{ card.id }}">
               {% csrf_token %}
               <span class="dialog__icon">{% icon "link-2-off" %}</span>
               <h3 id="revoke-title-{{ card.id }}">{% translate "Turn off this link?" %}</h3>
@@ -48,7 +49,7 @@
             </form>
             <div class="dialog__actions">
               <button type="button" class="btn" @click="close()">{% translate "Keep link" %}</button>
-              <button type="submit" class="btn btn--danger" form="revoke-form-{{ card.id }}" @click="close()">{% translate "Turn off link" %}</button>
+              <button type="submit" class="btn btn--danger" id="revoke-submit-{{ card.id }}" form="revoke-form-{{ card.id }}" @click="close()">{% translate "Turn off link" %}</button>
             </div>
           </dialog>
         </div>
@@ -64,7 +65,8 @@
         <p class="text-sm muted">{% translate "Create a private link to send this card to a driver or a guest. Only people with the link can open it." %}</p>
       {% endif %}
       <form class="link-panel__create" method="post" action="{% url 'web:link_issue' card.id %}"
-            hx-post="{% url 'web:link_issue' card.id %}" hx-target="#link-panel" hx-swap="outerHTML" x-data="{ busy: false }" @submit="busy = true">
+            hx-post="{% url 'web:link_issue' card.id %}" hx-target="#link-panel" hx-swap="outerHTML" hx-disabled-elt="find button"
+            x-data="{ busy: false }" @submit="busy = true" @htmx:after-request="busy = false">
         {% csrf_token %}
         <div class="field">
           <label class="field__label" for="lifetime-{{ card.id }}">{% translate "Link expires after" %}</label>

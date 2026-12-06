@@ -2,6 +2,7 @@
 import { ApiError, resolveDescription } from "../core/api.js";
 import { landmarkAltName, landmarkArea, landmarkName, t } from "../core/config.js";
 import { escapeHtml } from "../core/format.js";
+import { highlightLandmarks, otherLandmarks } from "../core/landmarks.js";
 import { BEIRUT, createMap, hasLeaflet, pinIcon } from "../core/map.js";
 import { toast } from "../core/toasts.js";
 
@@ -16,6 +17,8 @@ export function createFlow(initialStep = 1) {
     landmarkId: initial.landmark_id || "",
     pin: initial.pin && initial.pin.lat ? initial.pin : null,
     resolving: false,
+    resolveError: "",   // "", "timeout", "network", "server"
+    elapsed: 0,         // seconds since the request started, drives the loading stages
     submitting: false,
     error: "",
     mapFailed: false,
@@ -25,7 +28,7 @@ export function createFlow(initialStep = 1) {
       this.mapHints = [...this.$refs.hints.content.children].map((el) => el.textContent);
       this.$watch("step", (step) => {
         window.scrollTo({ top: 0, behavior: "smooth" });
-        if (step === 2) this.$nextTick(() => this.drawMap());
+        if (step === 2 && !this.resolving) this.$nextTick(() => this.drawMap());
         if (step === 3) this.sendHints();
       });
       if (this.step === 2) this.$nextTick(() => this.drawMap());
@@ -34,12 +37,20 @@ export function createFlow(initialStep = 1) {
     get candidates() { return (this.resolution && this.resolution.candidates) || []; },
     get selected() { return this.candidates.find((c) => c.landmark.id === this.landmarkId) || null; },
     get mapHint() { return this.candidates.length ? this.mapHints[0] : this.mapHints[1]; },
+    get primary() { return (this.resolution && this.resolution.primary_landmark) || null; },
+    get alsoMentioned() { return otherLandmarks(this.resolution); },
+    // 0: reading the text, 1: picking the primary landmark, 2: placing it on the map
+    get stage() { return this.elapsed < 1.2 ? 0 : this.elapsed < 2.6 ? 1 : 2; },
+    get slow() { return this.elapsed >= 6; },
+    get errorText() {
+      if (this.resolveError === "timeout") return t.resolveTimeout;
+      if (this.resolveError === "network") return t.resolveFailed;
+      return t.resolveServer;
+    },
     get highlighted() {
-      const text = this.resolution ? this.resolution.text : this.description;
-      const match = this.selected && this.selected.matched_text;
-      if (!match || !text.includes(match)) return escapeHtml(text);
-      const i = text.indexOf(match);
-      return escapeHtml(text.slice(0, i)) + "<mark>" + escapeHtml(match) + "</mark>" + escapeHtml(text.slice(i + match.length));
+      if (!this.resolution) return escapeHtml(this.description);
+      const fallback = this.selected && this.selected.matched_text;
+      return highlightLandmarks(this.resolution, fallback);
     },
     name: landmarkName,
     altName: landmarkAltName,
@@ -52,21 +63,49 @@ export function createFlow(initialStep = 1) {
     },
 
     async resolve() {
+      if (this.resolving) return;
       this.error = "";
+      this.resolveError = "";
       const text = this.description.trim();
       if (text.length < 6) { this.error = t.tooShort; this.$refs.description.focus(); return; }
+
+      // Show the loading step straight away: the NER model can take several seconds,
+      // and the page must stay usable (and cancellable) meanwhile.
       this.resolving = true;
+      this.resolution = null;
+      this.landmarkId = "";
+      this.pin = null;
+      this.elapsed = 0;
+      this.step = 2;
+      const started = performance.now();
+      const ticker = setInterval(() => { this.elapsed = (performance.now() - started) / 1000; }, 200);
+      this.controller = new AbortController();
       try {
-        this.resolution = await resolveDescription(text);
-        const first = this.candidates[0];
-        if (first) this.select(first, { quiet: true });
-        else { this.landmarkId = ""; this.pin = null; }
-        this.step = 2;
+        this.resolution = await resolveDescription(text, { signal: this.controller.signal });
+        const primaryId = this.primary && this.primary.landmark_id;
+        const chosen = this.candidates.find((c) => c.landmark.id === primaryId) || this.candidates[0];
+        if (chosen) this.select(chosen);
       } catch (err) {
-        this.error = err instanceof ApiError && err.code === "too_short" ? t.tooShort : t.resolveFailed;
+        const code = err instanceof ApiError ? err.code : "";
+        if (code === "cancelled") { this.step = 1; this.$nextTick(() => this.$refs.description.focus()); }
+        else if (code === "too_short") { this.step = 1; this.error = t.tooShort; }
+        else this.resolveError = code === "timeout" ? "timeout" : code === "network" ? "network" : "server";
       } finally {
+        clearInterval(ticker);
         this.resolving = false;
+        this.controller = null;
+        if (this.step === 2 && !this.resolveError) this.$nextTick(() => this.drawMap());
       }
+    },
+
+    cancelResolve() {
+      if (this.controller) this.controller.abort();
+    },
+
+    backToDescribe() {
+      this.cancelResolve();
+      this.resolveError = "";
+      this.step = 1;
     },
 
     select(candidate) {

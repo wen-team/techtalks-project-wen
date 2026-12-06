@@ -202,3 +202,62 @@ class FlowTests(TestCase):
         response = self.client.get(reverse("web:landing"))
         self.assertContains(response, 'dir="rtl"')
         self.assertContains(response, "لبنان، أخيرًا على الخريطة")
+
+
+class NerMockTests(TestCase):
+    """The mock must return exactly what wen_nlp's LandmarkNERPredictor.predict() returns."""
+
+    def setUp(self):
+        from wen_web.services.nlp import MockLandmarkNERPredictor
+
+        self.predictor = MockLandmarkNERPredictor()
+
+    def test_output_has_the_model_shape(self):
+        out = self.predictor.predict("After Mar Elias church, second right, next to Abu Ali's bakery, third floor")
+        self.assertEqual(set(out), {"text", "tokens", "tags", "landmarks"})
+        self.assertEqual(len(out["tokens"]), len(out["tags"]))
+        self.assertTrue(set(out["tags"]) <= {"O", "B-LANDMARK", "I-LANDMARK"})
+        for span in out["landmarks"]:
+            self.assertEqual(set(span), {"text", "start_token", "end_token"})
+            self.assertEqual(out["tags"][span["start_token"]], "B-LANDMARK")
+            self.assertEqual(span["text"], " ".join(out["tokens"][span["start_token"]:span["end_token"]]))
+        self.assertEqual([s["text"] for s in out["landmarks"]], ["Mar Elias church", "Abu Ali ' s bakery"])
+
+    def test_empty_text(self):
+        self.assertEqual(self.predictor.predict("   "), {"text": "   ", "tokens": [], "tags": [], "landmarks": []})
+
+    def test_arabic_and_arabizi(self):
+        ar = self.predictor.predict("قرب كنيسة مار شربل، بعد محطة البنزين")
+        self.assertEqual([s["text"] for s in ar["landmarks"]], ["كنيسة مار شربل", "محطة البنزين"])
+        arabizi = self.predictor.predict("jamb el dekkene, tabe2 4")
+        self.assertEqual([s["text"] for s in arabizi["landmarks"]], ["dekkene"])
+
+    def test_primary_landmark_is_the_first_one_on_the_map(self):
+        from wen_web.services.mock_resolver import MockLandmarkResolver
+        from wen_web.services.nlp import primary_landmark
+
+        text = "next to Abu Ali bakery, after Mar Elias church"
+        primary = primary_landmark(self.predictor.predict(text), MockLandmarkResolver().resolve(text))
+        self.assertEqual(primary["landmark_id"], "mar-elias-church")
+        self.assertEqual(text[primary["start"]:primary["end"]], "Mar Elias church")
+
+        text = "next to the Spinneys, behind the big tree"
+        primary = primary_landmark(self.predictor.predict(text), MockLandmarkResolver().resolve(text))
+        self.assertEqual((primary["text"], primary["landmark_id"]), ("Spinneys", None))
+
+    def test_resolve_api_returns_ner_output_and_primary_landmark(self):
+        response = self.client.post(reverse("web:resolve_api"),
+                                    json.dumps({"text": "next to the Spinneys, after Saint Charbel church"}),
+                                    content_type="application/json")
+        body = response.json()
+        self.assertEqual(set(body["nlp"]) - {"simulated"}, {"text", "tokens", "tags", "landmarks"})
+        self.assertEqual(body["primary_landmark"]["landmark_id"], "saint-charbel-jdeideh")
+        self.assertEqual(body["candidates"][0]["landmark"]["id"], "saint-charbel-jdeideh")
+
+    def test_delay_setting_reaches_the_mock(self):
+        from wen_web.services import get_ner_predictor
+
+        get_ner_predictor.cache_clear()
+        with self.settings(WEN_MOCK_NLP_DELAY=2.5):
+            self.assertEqual(get_ner_predictor().delay_seconds, 2.5)
+        get_ner_predictor.cache_clear()

@@ -441,3 +441,39 @@
 .htmx-indicator { opacity: 0; transition: opacity var(--t-fast); }
 .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity: 1; }
 .htmx-request.results { opacity: 0.55; transition: opacity var(--t-fast); }
+
+/* ------------------------------------------------------------- Loading */
+.spinner {
+  display: inline-block; flex: none; inline-size: 18px; block-size: 18px; border-radius: 50%;
+  border: 2px solid var(--sea-100); border-block-start-color: var(--sea-600);
+  animation: spin 0.75s linear infinite; vertical-align: middle;
+}
+.spinner--sm { inline-size: 14px; block-size: 14px; border-width: 2px; }
+.spinner--lg { inline-size: 34px; block-size: 34px; border-width: 3px; }
+.input-icon .input-spinner { position: absolute; inset-inline-end: 0.85rem; inset-block-start: 50%; margin-block-start: -7px; }
+
+.skeleton--line { display: block; block-size: 12px; border-radius: 6px; }
+.skeleton--short { inline-size: 55%; }
+.skeleton--dot { display: block; flex: none; inline-size: 34px; block-size: 34px; border-radius: 50%; }
+.skeleton-choice { display: flex; gap: 0.85rem; align-items: center; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.skeleton-choice + .skeleton-choice { margin-block-start: var(--s-2); }
+.skeleton-choice__lines { flex: 1; display: grid; gap: 8px; }
+
+.map__loading {
+  position: absolute; inset: 0; z-index: 600; display: grid; place-items: center;
+  background: rgb(243 245 247 / 0.55); backdrop-filter: blur(1px);
+}
+.map__loading .map__chip { gap: 0.5rem; }
+
+.saving {
+  position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: var(--s-4);
+  background: rgb(10 24 38 / 0.45); backdrop-filter: blur(2px); animation: fade-in var(--t-med) var(--ease);
+}
+.saving__box {
+  display: grid; justify-items: center; gap: var(--s-3); text-align: center; inline-size: min(100%, 360px);
+  padding: var(--s-8) var(--s-6); border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--shadow-pop);
+}
+@keyframes fade-in { from { opacity: 0; } }
+
+.chip--static { cursor: default; min-block-size: 28px; font-size: var(--text-xs); }
+.chip--static:hover { border-color: var(--line-strong); color: var(--ink-700); }
