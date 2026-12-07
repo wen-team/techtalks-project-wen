@@ -1,4 +1,32 @@
-.venv
+# Version control
 .git
 .gitignore
 *.osm.pbf
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python environment and cache
+.venv
+venv
+**/__pycache__
+**/*.pyc
+
+# Testing and linting artifacts
+.coverage
+.coverage.*
+htmlcov
+coverage.xml
+.pytest_cache
+.ruff_cache
+
+# Local application data
+media
+staticfiles
+*.sqlite3
+
+# IDE configuration
+.vscode
+.idea

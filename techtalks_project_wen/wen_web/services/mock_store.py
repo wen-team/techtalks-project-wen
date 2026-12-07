@@ -13,9 +13,10 @@ import os
 import secrets
 import shutil
 import threading
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import BinaryIO, Iterable
+from typing import BinaryIO
 
 from django.utils import timezone
 

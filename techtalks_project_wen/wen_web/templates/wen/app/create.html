@@ -72,10 +72,41 @@
   </section>
 
   {# ---------------------------------------------------------- Step 2 #}
-  <section class="flow__step resolve" x-show="step === 2" x-cloak aria-labelledby="step2-title">
+  <section class="flow__step resolve" :class="{ 'is-resolving': resolving }" x-show="step === 2" x-cloak aria-labelledby="step2-title">
     <div class="resolve__side card">
-      <div class="card__body stack">
+      <div class="card__body stack" :aria-busy="resolving.toString()">
         <h2 class="visually-hidden" id="step2-title">{% translate "Confirm the landmark" %}</h2>
+
+        {# Loading: the NER model can take a few seconds. The page stays usable and the request can be cancelled. #}
+        <div class="resolving stack" x-show="resolving" role="status" aria-live="polite">
+          <div class="said">
+            <span class="text-sm muted">{% translate "You wrote" %}</span>
+            <p class="said__text" dir="auto" x-text="description"></p>
+          </div>
+          <p class="resolving__title"><span class="spinner" aria-hidden="true"></span>{% translate "Reading your directions" %}</p>
+          <ol class="resolving__steps">
+            <li :class="stage > 0 ? 'is-done' : 'is-active'"><span class="resolving__mark" aria-hidden="true"></span>{% translate "Finding the landmarks in your text" %}</li>
+            <li :class="stage > 1 ? 'is-done' : (stage === 1 ? 'is-active' : '')"><span class="resolving__mark" aria-hidden="true"></span>{% translate "Choosing the primary landmark" %}</li>
+            <li :class="stage === 2 ? 'is-active' : ''"><span class="resolving__mark" aria-hidden="true"></span>{% translate "Placing it on the map" %}</li>
+          </ol>
+          <div class="resolving__skeleton" aria-hidden="true">
+            <div class="skeleton-choice"><span class="skeleton skeleton--dot"></span><span class="skeleton-choice__lines"><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span></div>
+            <div class="skeleton-choice"><span class="skeleton skeleton--dot"></span><span class="skeleton-choice__lines"><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span></div>
+          </div>
+          <p class="field__hint" x-show="slow" x-cloak>{% translate "Still working. Some descriptions take a few seconds." %} <span class="num" x-text="`${Math.round(elapsed)} s`"></span></p>
+          <div><button type="button" class="btn" @click="cancelResolve()">{% icon "x" %}{% translate "Cancel" %}</button></div>
+        </div>
+
+        {# The request failed or timed out #}
+        <div class="stack" x-show="!resolving && resolveError" x-cloak>
+          <div class="callout callout--stop" role="alert">{% icon "triangle-alert" %}<div><strong>{% translate "Couldn't find the landmark" %}</strong><span x-text="errorText"></span></div></div>
+          <div class="cluster cluster--tight">
+            <button type="button" class="btn btn--primary" @click="resolve()">{% icon "rotate-ccw" %}{% translate "Try again" %}</button>
+            <button type="button" class="btn btn--ghost" @click="backToDescribe()">{% icon "pencil" %}{% translate "Edit description" %}</button>
+          </div>
+        </div>
+
+        <div class="stack" x-show="!resolving && !resolveError && resolution" x-cloak>
         <div class="said">
           <div class="cluster cluster--between">
             <span class="text-sm muted">{% translate "You wrote" %}</span>
@@ -86,6 +117,19 @@
           </div>
           <p class="said__text" dir="auto" x-html="highlighted"></p>
           <button type="button" class="link-btn text-sm" @click="step = 1; $nextTick(() => $refs.description.focus())">{% icon "pencil" 15 %}{% translate "Edit description" %}</button>
+        </div>
+
+        <div class="primary-lm" x-show="primary">
+          <span class="primary-lm__node">{% icon "landmark" 18 %}</span>
+          <div class="primary-lm__body">
+            <span class="text-xs muted">{% translate "Primary landmark" %}</span>
+            <strong dir="auto" x-text="primary && primary.text"></strong>
+          </div>
+          <span class="badge badge--caution" x-show="primary && !primary.landmark_id">{% translate "Not on the map yet" %}</span>
+        </div>
+        <div class="also" x-show="alsoMentioned.length">
+          <span class="text-xs muted">{% translate "Also mentioned" %}</span>
+          <template x-for="m in alsoMentioned" :key="m"><span class="chip chip--static" dir="auto" x-text="m"></span></template>
         </div>
 
         <template x-if="candidates.length">
@@ -107,7 +151,11 @@
         </template>
 
         <template x-if="resolution && !candidates.length">
-          <div class="callout callout--caution">{% icon "map-pin" %}<div><strong>{% translate "No landmark found" %}</strong>{% translate "Tap the map to place the pin on the landmark or on your building. You can also edit the description to mention a well-known place." %}</div></div>
+          <div class="callout callout--caution">{% icon "map-pin" %}<div>
+            <strong x-show="!primary">{% translate "No landmark found" %}</strong>
+            <strong x-show="primary">{% translate "That landmark isn't on our map yet" %}</strong>
+            {% translate "Tap the map to place the pin on the landmark or on your building. You can also edit the description to mention a well-known place." %}
+          </div></div>
         </template>
 
         <div class="callout callout--caution" x-show="selected && selected.quality !== 'strong' && pin && pin.source === 'landmark'" x-cloak>
@@ -116,12 +164,14 @@
         <div class="callout" x-show="pin && pin.source !== 'landmark'" x-cloak>
           {% icon "building-2" %}<div><strong>{% translate "Pin set by you" %}</strong>{% translate "Drivers will navigate to your pin. Keep it on the building entrance if you can." %}</div>
         </div>
+        </div>
       </div>
     </div>
     <div class="resolve__map">
       <div class="map" style="--map-h: 100%">
         <div class="map__canvas" x-ref="map" dir="ltr"></div>
-        <div class="map__hint"><span class="map__chip" x-text="mapHint"></span></div>
+        <div class="map__hint" x-show="!resolving && !resolveError"><span class="map__chip" x-text="mapHint"></span></div>
+        <div class="map__loading" x-show="resolving" x-cloak aria-hidden="true"><span class="map__chip"><span class="spinner spinner--sm"></span>{% translate "Locating the landmark…" %}</span></div>
         <p class="map__fallback" x-show="mapFailed" x-cloak>{% translate "The map couldn't load. Directions and photos are still below." %}</p>
       </div>
       <template x-ref="hints">
@@ -129,9 +179,9 @@
       </template>
     </div>
     <div class="flow__actions resolve__actions">
-      <button type="button" class="btn btn--ghost" @click="step = 1">{% icon "arrow-left" %}{% translate "Back" %}</button>
-      <button type="button" class="btn btn--primary btn--lg" @click="toDetails()" :disabled="!pin">
-        <span x-text="pin && pin.source === 'landmark' ? '{% translate "Use this landmark" %}' : '{% translate "Use this pin" %}'">{% translate "Use this landmark" %}</span>{% icon "arrow-right" %}
+      <button type="button" class="btn btn--ghost" @click="backToDescribe()">{% icon "arrow-left" %}{% translate "Back" %}</button>
+      <button type="button" class="btn btn--primary btn--lg" @click="toDetails()" :disabled="!pin || resolving">
+        <span x-text="!pin || pin.source === 'landmark' ? '{% translate "Use this landmark" %}' : '{% translate "Use this pin" %}'">{% translate "Use this landmark" %}</span>{% icon "arrow-right" %}
       </button>
     </div>
   </section>
@@ -155,5 +205,12 @@
       <button type="submit" class="btn btn--primary btn--lg" :class="{ 'is-loading': submitting }">{% translate "Save address card" %}{% icon "arrow-right" %}</button>
     </div>
   </section>
+  <div class="saving" x-show="submitting" x-cloak role="status" aria-live="polite">
+    <div class="saving__box">
+      <span class="spinner spinner--lg" aria-hidden="true"></span>
+      <strong>{% translate "Saving your address card" %}</strong>
+      <span class="text-sm muted">{% translate "Photos and voice notes can take a moment to upload on a slow connection." %}</span>
+    </div>
+  </div>
 </form>
 {% endblock %}

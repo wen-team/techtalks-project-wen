@@ -9,7 +9,6 @@ import math
 import time
 
 from rapidfuzz import fuzz, process
-
 from wen_web.services import types as t
 from wen_web.services.base import LandmarkResolver
 from wen_web.services.mock_resolver import (

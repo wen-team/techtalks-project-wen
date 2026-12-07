@@ -110,6 +110,12 @@ msgstr "تعذّر النسخ. حدّد الرابط وانسخه يدويًا."
 msgid "Couldn't reach the resolver. Check your connection and try again."
 msgstr "تعذّر الوصول إلى خدمة تحديد الموقع. تحقّق من الاتصال وحاول مجددًا."
 
+msgid "This is taking longer than usual. Try again in a moment."
+msgstr "يستغرق الأمر وقتًا أطول من المعتاد. حاول مجددًا بعد قليل."
+
+msgid "Something went wrong while reading the description. Try again."
+msgstr "حدث خطأ أثناء قراءة الوصف. حاول مجددًا."
+
 msgid "Describe the place in a few more words."
 msgstr "صِف المكان ببضع كلمات إضافية."
 
@@ -931,6 +937,13 @@ msgstr "إلغاء"
 msgid "Save changes"
 msgstr "حفظ التغييرات"
 
+msgid "Saving your address card"
+msgstr "نحفظ بطاقة عنوانك"
+
+msgid ""
+"Photos and voice notes can take a moment to upload on a slow connection."
+msgstr "قد يستغرق رفع الصور والرسائل الصوتية بعض الوقت على اتصال بطيء."
+
 msgid "Describe the place"
 msgstr "صِف المكان"
 
@@ -968,11 +981,41 @@ msgstr "حدّد الموقع"
 msgid "You wrote"
 msgstr "كتبتَ"
 
-msgid "Simulated resolver"
-msgstr "تحديد موقع تجريبي"
+msgid "Reading your directions"
+msgstr "نقرأ إرشاداتك"
+
+msgid "Finding the landmarks in your text"
+msgstr "نبحث عن المعالم في النص"
+
+msgid "Choosing the primary landmark"
+msgstr "نختار المعلم الرئيسي"
+
+msgid "Placing it on the map"
+msgstr "نضعه على الخريطة"
+
+msgid "Still working. Some descriptions take a few seconds."
+msgstr "لا نزال نعمل. بعض الأوصاف تستغرق بضع ثوانٍ."
+
+msgid "Couldn't find the landmark"
+msgstr "تعذّر إيجاد المعلم"
+
+msgid "Try again"
+msgstr "حاول مجددًا"
 
 msgid "Edit description"
 msgstr "تعديل الوصف"
+
+msgid "Simulated resolver"
+msgstr "تحديد موقع تجريبي"
+
+msgid "Primary landmark"
+msgstr "المعلم الرئيسي"
+
+msgid "Not on the map yet"
+msgstr "غير موجود على الخريطة بعد"
+
+msgid "Also mentioned"
+msgstr "ذُكر أيضًا"
 
 msgid "Landmarks found in your description"
 msgstr "المعالم الموجودة في وصفك"
@@ -982,6 +1025,9 @@ msgstr "تطابق مع"
 
 msgid "No landmark found"
 msgstr "لم يُعثر على معلم"
+
+msgid "That landmark isn't on our map yet"
+msgstr "هذا المعلم غير موجود على خريطتنا بعد"
 
 msgid ""
 "Tap the map to place the pin on the landmark or on your building. You can "
@@ -1007,6 +1053,9 @@ msgid ""
 "Drivers will navigate to your pin. Keep it on the building entrance if you "
 "can."
 msgstr "سيتوجّه السائقون إلى دبوسك. ضعه على مدخل المبنى إن أمكن."
+
+msgid "Locating the landmark…"
+msgstr "نحدّد موقع المعلم…"
 
 msgid "Drag the pin onto your building if you know where it is"
 msgstr "اسحب الدبوس إلى مبناك إن كنت تعرف مكانه"

@@ -11,7 +11,14 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from ..constants import DEFAULT_LINK_LIFETIME
 from ..forms import AddressDetailsForm, AddressEditForm, LinkForm
 from ..services import get_repository, get_resolver
-from .common import address_data_from_form, card_initial, is_htmx, map_payload, owner_card_or_404
+from .common import (
+    address_data_from_form,
+    card_initial,
+    is_htmx,
+    map_payload,
+    owner_card_or_404,
+)
+from .public import resolve_payload
 
 
 def _greeting() -> str:
@@ -118,7 +125,7 @@ def address_create(request):
                 "lng": form.cleaned_data.get("pin_lng"),
                 "source": request.POST.get("pin_source", "landmark"),
             },
-            "resolution": resolver.resolve(request.POST.get("description", "")).to_dict()
+            "resolution": resolve_payload(request.POST.get("description", ""))
             if len(request.POST.get("description", "")) >= 6 else None,
         }
         return render(request, "wen/app/create.html", _create_context(form, step=3, initial_state=state), status=422)

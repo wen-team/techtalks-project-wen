@@ -9,13 +9,13 @@ from __future__ import annotations
 import mimetypes
 import os
 import secrets
+from collections.abc import Iterable
 from datetime import timedelta
-from typing import BinaryIO, Iterable
+from typing import BinaryIO
 
 from django.contrib.gis.geos import Point
 from django.db import transaction
 from django.utils import timezone
-
 from wen_web.services import types as t
 from wen_web.services.base import AddressRepository
 

@@ -43,6 +43,7 @@ Run `manage.py test` with no label. With the `wen_web` label, Django imports the
 | --- | --- |
 | Accounts: register, log in, log out, password reset | Real (`django.contrib.auth`, stored in PostgreSQL) |
 | Pages, forms, validation, share links, expiry, driver flow | Real logic, implemented in this app |
+| Landmark NER (finding landmark names in the text) | **Simulated**: `services/nlp.py`, same output as the NLP model |
 | Landmark resolution | **Simulated**: `services/mock_resolver.py` over ~20 hand-made landmarks (`services/gazetteer.py`) |
 | Address storage | **Simulated**: one JSON file plus uploads in `media/wen_dev/` (git-ignored) |
 
@@ -72,6 +73,50 @@ Backend pieces the UI is ready for:
 - Address cards with entrance photos and an optional voice note, owner-scoped.
 - Share links: unguessable token, chosen lifetime (24 h, 3, 7 or 30 days), replaced on re-issue, ended on revoke or delivery.
 - Events: `created`, `link_created`, `link_opened`, `landmark_confirmed`, `landmark_rejected`, `delivered`, `link_revoked`. Insights are computed only from these.
+
+## Landmark NER (NLP) and the primary landmark
+
+The NLP lane's model (`wen_nlp/ner_inference.py` on the `nlp` branch) returns a dictionary from
+`LandmarkNERPredictor.predict(text)`. Until it has an API (next sprint), `services/nlp.py` has
+`MockLandmarkNERPredictor`, which returns **exactly the same dictionary**:
+
+```python
+{
+    "text": "After Mar Elias church, next to Abu Ali's bakery",
+    "tokens": ["After", "Mar", "Elias", "church", ",", "next", "to", "Abu", "Ali", "'", "s", "bakery"],
+    "tags": ["O", "B-LANDMARK", "I-LANDMARK", "I-LANDMARK", "O", "O", "O", "B-LANDMARK", "I-LANDMARK", "I-LANDMARK", "I-LANDMARK", "I-LANDMARK"],
+    "landmarks": [
+        {"text": "Mar Elias church", "start_token": 1, "end_token": 4},
+        {"text": "Abu Ali ' s bakery", "start_token": 7, "end_token": 12},
+    ],
+}
+```
+
+`POST /ui-api/resolve/` now returns the resolver's candidates plus:
+
+- `nlp`: the prediction above, unchanged (and `"simulated": true` while it is the mock);
+- `primary_landmark`: the first landmark in the text that the resolver can place on the map
+  (or the first landmark mentioned, with `"landmark_id": null`), with its character offsets.
+  Its candidate is listed first. See `primary_landmark()` in `services/nlp.py`.
+
+To plug in the real model: write a class with the same `predict(text)` method (for example one that
+calls the NLP API) and return it from `get_ner_predictor()` in `services/__init__.py` for a new
+`WEN_NLP_BACKEND` value.
+
+### Loading state
+
+The model can take several seconds, so the request never blocks the page:
+
+- Step 2 opens straight away with "Reading your directions", three progress stages and skeletons.
+  The person can **cancel** (back to step 1, text kept). After 30 s it times out with **Try again**.
+- The landing-page demo, link buttons, the driver's landmark check and live search all show a busy state
+  and cannot be sent twice. Saving a card shows a full-screen "Saving your address card" overlay.
+
+To see it, slow the mock down in `.env.dev`, then restart the `web` container:
+
+```
+WEN_MOCK_NLP_DELAY=3
+```
 
 ## Pages
 

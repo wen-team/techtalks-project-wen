@@ -1,7 +1,8 @@
 from django.conf import settings
 from django.templatetags.static import static
 from django.urls import reverse
-from django.utils.translation import get_language, get_language_bidi, gettext as _
+from django.utils.translation import get_language, get_language_bidi
+from django.utils.translation import gettext as _
 
 from . import services
 from .constants import BUILDING_COLORS, CATEGORY_LABELS, LANGUAGE_LABELS, MATCH_LABELS
@@ -13,6 +14,8 @@ def _js_strings() -> dict:
         "copied": _("Link copied"),
         "copyFailed": _("Couldn't copy. Select the link and copy it manually."),
         "resolveFailed": _("Couldn't reach the resolver. Check your connection and try again."),
+        "resolveTimeout": _("This is taking longer than usual. Try again in a moment."),
+        "resolveServer": _("Something went wrong while reading the description. Try again."),
         "tooShort": _("Describe the place in a few more words."),
         "micDenied": _("Microphone access was blocked. Allow it in your browser settings, or upload a recording."),
         "micUnsupported": _("This browser can't record audio. Upload a recording instead."),

@@ -3,10 +3,11 @@
 import django.contrib.gis.db.models.fields
 import django.db.models.deletion
 import django.utils.timezone
-import wen_api.models
-import wen_api.storage
 from django.conf import settings
 from django.db import migrations, models
+
+import wen_api.models
+import wen_api.storage
 
 
 class Migration(migrations.Migration):

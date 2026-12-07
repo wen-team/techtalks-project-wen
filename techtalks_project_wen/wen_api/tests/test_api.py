@@ -10,6 +10,8 @@ from wen_api.tests.test_resolver import make_landmark
 from wen_web.services import get_repository, get_resolver
 from wen_web.services.types import Pin
 
+from wen_api.tests import make_landmark
+
 
 @override_settings(WEN_REPOSITORY_BACKEND="db", WEN_RESOLVER_BACKEND="db")
 class ApiTests(TestCase):
@@ -56,9 +58,11 @@ class ApiTests(TestCase):
 
     # ------------------------------------------------------------- resolve
     def test_resolve_finds_the_landmark(self):
-        response = self.post(reverse("api_resolve"), {"text": "next to Mar Elias church"})
+        response = self.post(reverse("api_resolve"), {
+                             "text": "next to Mar Elias church"})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["candidates"][0]["landmark"]["id"], str(self.church.id))
+        self.assertEqual(
+            response.json()["candidates"][0]["landmark"]["id"], str(self.church.id))
 
     def test_resolve_validates_input(self):
         url = reverse("api_resolve")
@@ -80,7 +84,8 @@ class ApiTests(TestCase):
         self.assertIn("no-store", response["Cache-Control"])
 
     def test_unknown_token_is_404(self):
-        response = self.client.get(reverse("api_card", args=["not-a-real-token"]))
+        response = self.client.get(
+            reverse("api_card", args=["not-a-real-token"]))
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["error"], "link_unavailable")
 
@@ -93,34 +98,44 @@ class ApiTests(TestCase):
     def test_delivery_is_idempotent_and_then_the_link_dies(self):
         url = reverse("api_delivered", args=[self.token])
         first = self.post(url, {}, **{"Idempotency-Key": "retry-key-0001"})
-        again = self.post(url, {}, **{"Idempotency-Key": "retry-key-0001"})  # lost response, driver retries
+        # lost response, driver retries
+        again = self.post(url, {}, **{"Idempotency-Key": "retry-key-0001"})
         self.assertEqual(first.status_code, 200)
         self.assertEqual(again.status_code, 200)
-        self.assertEqual(first.json()["delivered_at"], again.json()["delivered_at"])
+        self.assertEqual(first.json()["delivered_at"],
+                         again.json()["delivered_at"])
 
-        different = self.post(url, {}, **{"Idempotency-Key": "another-key-0002"})
+        different = self.post(
+            url, {}, **{"Idempotency-Key": "another-key-0002"})
         self.assertEqual(different.status_code, 410)
         self.assertEqual(different.json()["state"], "delivered")
 
         after = self.client.get(reverse("api_card", args=[self.token]))
-        self.assertEqual(after.status_code, 410)  # PRD: link is dead once delivered
-        deliveries = [e for e in get_repository().get_by_token(self.token).events if e.type == "delivered"]
+        # PRD: link is dead once delivered
+        self.assertEqual(after.status_code, 410)
+        deliveries = [e for e in get_repository().get_by_token(
+            self.token).events if e.type == "delivered"]
         self.assertEqual(len(deliveries), 1)  # the retry did not count twice
 
     # ------------------------------------------------------ R3 location check
     def test_location_check(self):
         url = reverse("api_location_check", args=[self.card.id])
-        self.assertEqual(self.post(url, {"lat": 33.8873, "lng": 35.4867}).status_code, 403)  # not logged in
+        self.assertEqual(self.post(
+            # not logged in
+            url, {"lat": 33.8873, "lng": 35.4867}).status_code, 403)
 
         self.client.force_login(self.user)
         near = self.post(url, {"lat": 33.8875, "lng": 35.4868}).json()
         self.assertFalse(near["far_from_card"])
-        far = self.post(url, {"lat": 34.4367, "lng": 35.8497}).json()  # Tripoli
+        far = self.post(
+            url, {"lat": 34.4367, "lng": 35.8497}).json()  # Tripoli
         self.assertTrue(far["far_from_card"])
         self.assertGreater(far["distance_m"], 50000)
-        self.assertEqual(self.post(url, {"lat": 999, "lng": 1}).status_code, 400)
+        self.assertEqual(
+            self.post(url, {"lat": 999, "lng": 1}).status_code, 400)
 
     def test_location_check_of_someone_elses_card_is_404(self):
         self.client.force_login(self.other)
-        response = self.post(reverse("api_location_check", args=[self.card.id]), {"lat": 33.8, "lng": 35.4})
+        response = self.post(reverse("api_location_check", args=[
+                             self.card.id]), {"lat": 33.8, "lng": 35.4})
         self.assertEqual(response.status_code, 404)

@@ -106,16 +106,24 @@ export function landingDemo() {
       // Show a real result straight away, so the first thing visitors see is the product working.
       this.resolve();
     },
-    get top() { return this.result && this.result.candidates[0]; },
+    get top() {
+      if (!this.result) return null;
+      const primaryId = this.result.primary_landmark && this.result.primary_landmark.landmark_id;
+      return this.result.candidates.find((c) => c.landmark.id === primaryId) || this.result.candidates[0];
+    },
+    get primaryText() { return (this.result && this.result.primary_landmark && this.result.primary_landmark.text) || ""; },
     name: landmarkName,
     floorText(v) { return floorText(v, this.labels); },
     colorText(k) { return colorText(k, this.labels.building); },
     useExample(i) { this.example = i; this.text = this.examples[i]; this.resolve(); },
     async resolve() {
+      if (this.controller) this.controller.abort();  // a newer request replaces the old one
+      this.controller = new AbortController();
+      const controller = this.controller;
       this.error = "";
       this.loading = true;
       try {
-        this.result = await resolveDescription(this.text.trim());
+        this.result = await resolveDescription(this.text.trim(), { signal: controller.signal });
         if (this.map) {
           this.layer.clearLayers();
           const c = this.top;
@@ -125,10 +133,11 @@ export function landingDemo() {
             this.map.flyTo(at, 16, { duration: 0.9 });
           }
         }
-      } catch {
-        this.error = t.resolveFailed;
+      } catch (err) {
+        if (err && err.code === "cancelled") return;
+        this.error = err && err.code === "timeout" ? t.resolveTimeout : t.resolveFailed;
       } finally {
-        this.loading = false;
+        if (this.controller === controller) { this.loading = false; this.controller = null; }
       }
     },
   };
