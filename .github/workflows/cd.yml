@@ -2,11 +2,12 @@ name: Wen CD Pipeline
 
 # Continuous delivery: every merge to main builds the Docker image, smoke-tests
 # it against a real PostGIS database, and publishes it to GitHub Container
-# Registry (ghcr.io). Pull requests do not publish anything.
+# Registry (ghcr.io). Pull requests build and smoke-test but never publish.
 
 on:
   push:
     branches: [main]
+  pull_request: # build and smoke test on PRs too; publishing only happens on main
   workflow_dispatch:
 
 # Never run two publishes at once, and never cancel one halfway.
