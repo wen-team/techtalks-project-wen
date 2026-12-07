@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from jinja2 import Environment
+from jinja2 import Environment, select_autoescape
 from jinja2.runtime import Context
 
 """
@@ -165,7 +165,7 @@ class LandmarksProxyContext(Context):
 
 
 def build_lazy_env(template_dict: dict[str, list[str]]) -> Environment:
-    env = Environment()
+    env = Environment(autoescape=select_autoescape(["html", "htm", "xml"]))
 
     def context_factory(environment, parent, name, blocks, globals=None):
         return LandmarksProxyContext(
