@@ -2,9 +2,15 @@ from django import template
 from django.templatetags.static import static
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
-from django.utils.translation import get_language, gettext as _
+from django.utils.translation import get_language
+from django.utils.translation import gettext as _
 
-from ..constants import BUILDING_COLOR_MAP, CATEGORY_LABELS, LANGUAGE_LABELS, MATCH_LABELS
+from ..constants import (
+    BUILDING_COLOR_MAP,
+    CATEGORY_LABELS,
+    LANGUAGE_LABELS,
+    MATCH_LABELS,
+)
 
 register = template.Library()
 

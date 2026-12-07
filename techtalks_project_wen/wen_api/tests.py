@@ -1,15 +1,15 @@
 import shutil
 import tempfile
 
-from django.contrib.gis.geos import Point
-from django.test import TestCase, override_settings
-
 # Import the module, not the class: otherwise Django would also run FlowTests from here.
 import wen_web.tests as web_tests
+from django.contrib.gis.geos import Point
+from django.test import TestCase, override_settings
+from wen_web.services import get_repository
+
 from wen_api.models import Landmark, LandmarkAlias
 from wen_api.resolver import DbLandmarkResolver
 from wen_api.text import normalize_phrase
-from wen_web.services import get_repository
 
 
 @override_settings(WEN_REPOSITORY_BACKEND="db")

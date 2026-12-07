@@ -2,6 +2,7 @@ services:
   web:
     build: .
     command: python manage.py runserver 0.0.0.0:8000
+    user: root  # the image runs as a non-root user in production; dev/CI write into the mounted folder
     volumes:
       - .:/usr/src/app/
     ports:

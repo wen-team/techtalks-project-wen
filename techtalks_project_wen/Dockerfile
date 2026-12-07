@@ -19,3 +19,15 @@ RUN pip install -r requirements.txt
 
 # copy project
 COPY . .
+
+# collect static files so the app can serve them with DEBUG off (WhiteNoise)
+RUN SECRET_KEY=build-only python manage.py collectstatic --noinput
+
+# run as a non-root user
+RUN useradd --create-home --uid 1000 wen && chown -R wen:wen /usr/src/app
+USER wen
+
+EXPOSE 8000
+
+# production server; docker-compose overrides this with runserver for development
+CMD ["gunicorn", "wen_project.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]

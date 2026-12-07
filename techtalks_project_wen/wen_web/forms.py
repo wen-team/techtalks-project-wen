@@ -4,9 +4,9 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.utils.translation import gettext_lazy as _
 
 from .constants import (
+    DEFAULT_LINK_LIFETIME,
     LEBANON_BOUNDS,
     LINK_LIFETIMES,
-    DEFAULT_LINK_LIFETIME,
     MAX_PHOTO_BYTES,
     MAX_PHOTOS,
     MAX_VOICE_BYTES,

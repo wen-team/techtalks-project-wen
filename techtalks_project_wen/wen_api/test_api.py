@@ -5,10 +5,10 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
-
-from wen_api.tests import make_landmark
 from wen_web.services import get_repository, get_resolver
 from wen_web.services.types import Pin
+
+from wen_api.tests import make_landmark
 
 
 @override_settings(WEN_REPOSITORY_BACKEND="db", WEN_RESOLVER_BACKEND="db")
