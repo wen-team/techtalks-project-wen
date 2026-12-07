@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from datasets import Dataset, DatasetDict
@@ -23,8 +24,9 @@ def load_ner_csv(path: str) -> Dataset:
     df = pd.read_csv(Path(SCRIPT_PATH, path), keep_default_na=False)
     df["tokens"] = df["tokens"].apply(json.loads)
     df["ner_tags"] = df["ner_tags"].apply(
-        lambda tags: [LABEL2ID[t] if isinstance(
-            t, str) else int(t) for t in json.loads(tags)]
+        lambda tags: [
+            LABEL2ID[t] if isinstance(t, str) else int(t) for t in json.loads(tags)
+        ]
     )
     return Dataset.from_pandas(df[["tokens", "ner_tags"]], preserve_index=False)
 
@@ -70,23 +72,26 @@ def compute_metrics(eval_pred):
     pred_pos = 0
     actual_pos = 0
 
-    for pred_seq, label_seq in zip(preds, labels):
-        for p, l in zip(pred_seq, label_seq):
-            if l == -100:
+    for pred_seq, label_seq in zip(preds, labels, strict=True):
+        for pred, label in zip(pred_seq, label_seq, strict=True):
+            if label == -100:
                 continue
-            pred_is_ent = p != LABEL2ID["O"]
-            true_is_ent = l != LABEL2ID["O"]
+            pred_is_ent = pred != LABEL2ID["O"]
+            true_is_ent = label != LABEL2ID["O"]
             if pred_is_ent:
                 pred_pos += 1
             if true_is_ent:
                 actual_pos += 1
-            if pred_is_ent and true_is_ent and p == l:
+            if pred_is_ent and true_is_ent and pred == label:
                 true_pos += 1
 
     precision = true_pos / pred_pos if pred_pos > 0 else 0.0
     recall = true_pos / actual_pos if actual_pos > 0 else 0.0
-    f1 = (2 * precision * recall / (precision + recall)
-          ) if (precision + recall) > 0 else 0.0
+    f1 = (
+        (2 * precision * recall / (precision + recall))
+        if (precision + recall) > 0
+        else 0.0
+    )
     return {"precision": precision, "recall": recall, "f1": f1}
 
 
@@ -94,16 +99,17 @@ def main():
     train_split = "ner_train_expanded.csv"
     dev_split = "ner_dev.csv"
     test_split = "ner_test.csv"
-    raw_datasets = DatasetDict({
-        "train": load_ner_csv(train_split),
-        "validation": load_ner_csv(dev_split),
-        "test": load_ner_csv(test_split),
-    })
+    raw_datasets = DatasetDict(
+        {
+            "train": load_ner_csv(train_split),
+            "validation": load_ner_csv(dev_split),
+            "test": load_ner_csv(test_split),
+        }
+    )
 
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
     tokenized_datasets = raw_datasets.map(
-        lambda batch: align_labels_with_tokens(
-            tokenizer, batch, max_length=128),
+        lambda batch: align_labels_with_tokens(tokenizer, batch, max_length=128),
         batched=True,
         remove_columns=["tokens", "ner_tags"],
     )

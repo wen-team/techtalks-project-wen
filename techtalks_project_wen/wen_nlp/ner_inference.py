@@ -1,4 +1,5 @@
 import re
+
 import torch
 from transformers import AutoModelForTokenClassification, AutoTokenizer
 
@@ -62,7 +63,7 @@ class LandmarkNERPredictor:
         spans: list[dict] = []
         current: dict | None = None
 
-        for idx, (word, tag) in enumerate(zip(words, tags)):
+        for idx, (word, tag) in enumerate(zip(words, tags, strict=False)):
             if tag == "B-LANDMARK":
                 if current is not None:
                     spans.append(current)

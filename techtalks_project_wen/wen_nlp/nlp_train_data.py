@@ -1,11 +1,9 @@
-from collections.abc import Mapping
-import enum
-import json
-import re
-import pandas as pd
-import numpy as np
 import random
+import re
 from pathlib import Path
+
+import numpy as np
+import pandas as pd
 from jinja2 import Environment
 from jinja2.runtime import Context
 
@@ -20,41 +18,79 @@ START_MARK = "__LM_START__"
 END_MARK = "__LM_END__"
 # used to disambiguate between names in franchises that are in different locations, also prevents duplicates if chosen randomly.
 LANDMARK_AREA = "Hamra"
-templates = ["landmark", "restaurant",
-             "direction", "area", "floor"]
+templates = ["landmark", "restaurant", "direction", "area", "floor"]
 file_directory = Path(__file__).parent
 train_data_sentences_name = "ner_train_sentences.txt"
 train_data_path = file_directory.joinpath(train_data_sentences_name)
 landmarks_path = file_directory.joinpath("landmarks.csv")
-template_usage_dict = {
-    template: [] for template in templates
-}
+template_usage_dict = {template: [] for template in templates}
 # set static lists for some templates
-template_usage_dict["direction"] = ["left", "right", "up",
-                                    "down", "above", "below", "in front", "behind", "shmel", "shamal", "yamin", "fo2", "ta7et", "tahet", "fou2", "face à", "eddem", "wara"]
-template_usage_dict["area"] = ["bank", "taree2",
-                               "tareeq", "tareek", "street", "shere3", "area", "mant2a", "Hamra", "7amra", "jounieh", "Jounieh", "jdayde", "Jdeideh", "jounieh", "Jounieh", "Beirut", "beirut"]
+template_usage_dict["direction"] = [
+    "left",
+    "right",
+    "up",
+    "down",
+    "above",
+    "below",
+    "in front",
+    "behind",
+    "shmel",
+    "shamal",
+    "yamin",
+    "fo2",
+    "ta7et",
+    "tahet",
+    "fou2",
+    "face à",
+    "eddem",
+    "wara",
+]
+template_usage_dict["area"] = [
+    "bank",
+    "taree2",
+    "tareeq",
+    "tareek",
+    "street",
+    "shere3",
+    "area",
+    "mant2a",
+    "Hamra",
+    "7amra",
+    "jounieh",
+    "Jounieh",
+    "jdayde",
+    "Jdeideh",
+    "jounieh",
+    "Jounieh",
+    "Beirut",
+    "beirut",
+]
 template_usage_dict["floor"] = list(range(10))
 
 # these templates cannot have their items consumed!
 nc_templates = ("direction", "area", "floor")
 
-landmarks_df = pd.read_csv(landmarks_path).fillna(
-    # pandas probably didn't account for the type [None] to be a parameter but it works so whatever
-    np.nan).replace([np.nan], [None])  # type:ignore
+landmarks_df = (
+    pd.read_csv(landmarks_path)
+    .fillna(
+        # pandas probably didn't account for the type [None] to be a parameter but it works so whatever
+        np.nan
+    )
+    .replace([np.nan], [None])  # type: ignore
+)
 
-regular_landmarks = landmarks_df[landmarks_df["category"].str.contains(
-    "restaurant") == False]
+regular_landmarks = landmarks_df[
+    landmarks_df["category"].str.contains("restaurant") == False  # noqa: E712
+]
 
-restaurants_df = landmarks_df[landmarks_df["category"].str.contains(
-    "restaurant")]
+restaurants_df = landmarks_df[landmarks_df["category"].str.contains("restaurant")]
 
 
 def get_all_landmarks_for_area(df: pd.DataFrame, landmark_area: str):
     landmarks_in_area = []
     for _, row in df.iterrows():
         area = row["area"]
-        if (area != landmark_area):
+        if area != landmark_area:
             continue
         name_en = row["name_en"]
         name = row["name"]
@@ -62,7 +98,9 @@ def get_all_landmarks_for_area(df: pd.DataFrame, landmark_area: str):
     return landmarks_in_area
 
 
-def populate_template_dict(template_list: list, landmarks_in_area: list, max_usage=MAX_USAGE):
+def populate_template_dict(
+    template_list: list, landmarks_in_area: list, max_usage=MAX_USAGE
+):
     """
     This function assumes order doesn't matter in your list.
     Use with caution!!!
@@ -83,8 +121,7 @@ def pop_random_index(items: list):
     return popped
 
 
-landmarks_for_area = get_all_landmarks_for_area(
-    regular_landmarks, LANDMARK_AREA)
+landmarks_for_area = get_all_landmarks_for_area(regular_landmarks, LANDMARK_AREA)
 
 restaurants_in_area = get_all_landmarks_for_area(restaurants_df, LANDMARK_AREA)
 template_usage_dict["landmark"] = landmarks_for_area
@@ -92,7 +129,15 @@ template_usage_dict["restaurant"] = restaurants_in_area
 
 
 class LandmarksProxyContext(Context):
-    def __init__(self, environment, parent, name, blocks,  template_dict: dict[str, list[str]], globals=None):
+    def __init__(
+        self,
+        environment,
+        parent,
+        name,
+        blocks,
+        template_dict: dict[str, list[str]],
+        globals=None,
+    ):
         super().__init__(environment, parent, name, blocks, globals=globals)
         self.template_dict = template_dict
         self.used = []
@@ -124,7 +169,12 @@ def build_lazy_env(template_dict: dict[str, list[str]]) -> Environment:
 
     def context_factory(environment, parent, name, blocks, globals=None):
         return LandmarksProxyContext(
-            environment, parent, name, blocks, template_dict=template_dict, globals=globals
+            environment,
+            parent,
+            name,
+            blocks,
+            template_dict=template_dict,
+            globals=globals,
         )  # type: ignore
 
     env.context_class = context_factory  # type: ignore
@@ -170,10 +220,10 @@ def render_and_label(rendered_with_markers: str) -> tuple[list[str], list[str]]:
     return tokens, tags
 
 
-def stringify_list_to_row(l: list):
-    last = len(l) - 1
-    result = "\"["
-    for ind, item in enumerate(l):
+def stringify_list_to_row(_list: list):
+    last = len(_list) - 1
+    result = '"['
+    for ind, item in enumerate(_list):
         result += f'""{item}""'
         if ind != last:
             result += ","
@@ -184,7 +234,10 @@ def stringify_list_to_row(l: list):
 def expand_templates():
     ind = 0
     environment = build_lazy_env(template_usage_dict)
-    with open(train_data_path, "r") as f, open(Path(file_directory, "ner_train_expanded.csv"), "w") as f1:
+    with (
+        open(train_data_path, "r") as f,
+        open(Path(file_directory, "ner_train_expanded.csv"), "w") as f1,
+    ):
         f1.write("id, tokens, ner_tags\n")
         for line in f:
             if not line:
@@ -192,7 +245,8 @@ def expand_templates():
             if "{{" not in line:
                 labeled = render_and_label(line)
                 f1.write(
-                    f"{ind},{stringify_list_to_row(labeled[0])},{stringify_list_to_row(labeled[1])}\n")
+                    f"{ind},{stringify_list_to_row(labeled[0])},{stringify_list_to_row(labeled[1])}\n"
+                )
                 ind += 1
             # expands each template sentence to MAX_USAGE times
             else:
@@ -202,7 +256,8 @@ def expand_templates():
                     rendered = "".join(templ.root_render_func(ctx))
                     labeled = render_and_label(rendered)
                     f1.write(
-                        f"{ind},{stringify_list_to_row(labeled[0])},{stringify_list_to_row(labeled[1])}\n")
+                        f"{ind},{stringify_list_to_row(labeled[0])},{stringify_list_to_row(labeled[1])}\n"
+                    )
                     ind += 1
 
 
