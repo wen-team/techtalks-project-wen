@@ -20,7 +20,7 @@ class LandmarkResolver(ABC):
     simulated: bool = False
 
     @abstractmethod
-    def resolve(self, text: str) -> Resolution: ...
+    def resolve(self, text: str, near: tuple[float, float] | None = None) -> Resolution: ...
 
     @abstractmethod
     def get_landmark(self, landmark_id: str) -> Landmark | None: ...
@@ -81,7 +81,7 @@ class AddressRepository(ABC):
     def record_link_event(self, token: str, event_type: str) -> AddressCard | None: ...
 
     @abstractmethod
-    def mark_delivered(self, token: str) -> AddressCard | None:
+    def mark_delivered(self, token: str, idempotency_key: str = "") -> AddressCard | None:
         """Confirm delivery. The link expires immediately (proposal, section E)."""
 
     # Media

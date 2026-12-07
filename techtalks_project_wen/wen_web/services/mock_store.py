@@ -313,7 +313,7 @@ class JsonFileAddressRepository(AddressRepository):
 
             return self._mutate(card.id, apply)
 
-    def mark_delivered(self, token: str) -> AddressCard | None:
+    def mark_delivered(self, token: str, idempotency_key: str = "") -> AddressCard | None:
         with _LOCK:
             card = self._find_token(token)
             if not card or card.link_state(timezone.now()) != "active":

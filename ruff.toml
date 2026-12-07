@@ -21,3 +21,10 @@ select = [
 
 # Django intentionally defines form error messages at class level.
 "techtalks_project_wen/wen_web/forms.py" = ["RUF012"]
+
+# Django models, admin, API views and migrations define mutable class
+# attributes (fields, Meta options, serializer lists) by design.
+"techtalks_project_wen/wen_api/models.py" = ["RUF012"]
+"techtalks_project_wen/wen_api/admin.py" = ["RUF012"]
+"techtalks_project_wen/wen_api/views.py" = ["RUF012"]
+"techtalks_project_wen/wen_api/migrations/*.py" = ["RUF012"]

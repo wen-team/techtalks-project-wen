@@ -91,7 +91,7 @@ Backend pieces the UI is ready for:
 
 - Cards are owner-only. Every owner URL returns 404 for anyone else.
 - Photos and voice notes are never public files. They are streamed through views that check the owner, or an active token.
-- Share pages send `noindex`, `no-store` and `Referrer-Policy: same-origin`, so the token never leaks to Google Maps or WhatsApp.
+- Share pages send `noindex`, `no-store` and `Referrer-Policy: strict-origin`, so the token never leaks to Google Maps or WhatsApp.
 - A delivered, expired or revoked link shows nothing about the address.
 - Nothing about an address is kept in `localStorage`.
 

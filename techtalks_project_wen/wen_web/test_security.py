@@ -2,6 +2,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 from django.urls import reverse
+
 from wen_web.constants import MAX_PHOTO_BYTES, MAX_VOICE_BYTES
 from wen_web.forms import _check_photos, _check_voice
 
