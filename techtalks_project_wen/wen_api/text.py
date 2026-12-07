@@ -4,7 +4,9 @@ Used when landmarks are imported AND when a description is searched.
 If the two sides normalise differently, matches silently fail.
 """
 
-from wen_web.services.mock_resolver import tokenize  # Arabic folding + Arabizi spelling rules
+from wen_web.services.mock_resolver import (
+    tokenize,  # Arabic folding + Arabizi spelling rules
+)
 
 
 def normalize_phrase(text: str) -> str:

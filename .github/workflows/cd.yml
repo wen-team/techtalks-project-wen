@@ -1,0 +1,120 @@
+name: Wen CD Pipeline
+
+# Continuous delivery: every merge to main builds the Docker image, smoke-tests
+# it against a real PostGIS database, and publishes it to GitHub Container
+# Registry (ghcr.io). Pull requests build and smoke-test but never publish.
+
+on:
+  push:
+    branches: [main]
+  pull_request: # build and smoke test on PRs too; publishing only happens on main
+  workflow_dispatch:
+
+# Never run two publishes at once, and never cancel one halfway.
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-publish:
+    name: Build, smoke test and publish image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      packages: write # needed to push to ghcr.io with GITHUB_TOKEN
+
+    services:
+      db:
+        image: postgis/postgis:18-master
+        env:
+          POSTGRES_USER: hello_django
+          POSTGRES_PASSWORD: hello_django
+          POSTGRES_DB: hello_django_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hello_django -d hello_django_dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Build Docker image
+        run: docker build -t wen-web:candidate techtalks_project_wen
+
+      - name: Smoke test - Django checks and migrations
+        run: |
+          docker run --rm --network host \
+            -e DEBUG=0 \
+            -e SECRET_KEY="${{ secrets.DJANGO_SECRET_KEY || 'github-cd-smoke-test-key' }}" \
+            -e DJANGO_ALLOWED_HOSTS="localhost 127.0.0.1" \
+            -e SQL_ENGINE=django.contrib.gis.db.backends.postgis \
+            -e SQL_DATABASE=hello_django_dev \
+            -e SQL_USER=hello_django \
+            -e SQL_PASSWORD=hello_django \
+            -e SQL_HOST=127.0.0.1 \
+            -e SQL_PORT=5432 \
+            wen-web:candidate \
+            sh -c "python manage.py check && python manage.py migrate --noinput"
+
+      - name: Smoke test - start the production server (gunicorn, DEBUG off)
+        run: |
+          docker run -d --name wen-smoke --network host \
+            -e DEBUG=0 \
+            -e SECRET_KEY="${{ secrets.DJANGO_SECRET_KEY || 'github-cd-smoke-test-key' }}" \
+            -e DJANGO_ALLOWED_HOSTS="localhost 127.0.0.1" \
+            -e SQL_ENGINE=django.contrib.gis.db.backends.postgis \
+            -e SQL_DATABASE=hello_django_dev \
+            -e SQL_USER=hello_django \
+            -e SQL_PASSWORD=hello_django \
+            -e SQL_HOST=127.0.0.1 \
+            -e SQL_PORT=5432 \
+            wen-web:candidate
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://localhost:8000/ \
+              && curl -fsS -o /dev/null http://localhost:8000/static/wen/css/base.css; then
+              echo "Landing page and static files responded OK"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Server did not become healthy in time"
+          exit 1
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs wen-smoke || true
+
+      - name: Stop smoke test container
+        if: always()
+        run: docker rm -f wen-smoke || true
+
+      - name: Log in to GitHub Container Registry
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag and push image
+        if: github.ref == 'refs/heads/main'
+        run: |
+          image="${IMAGE,,}" # registry names must be lowercase
+          short_sha="${GITHUB_SHA::7}"
+          docker tag wen-web:candidate "$image:latest"
+          docker tag wen-web:candidate "$image:sha-$short_sha"
+          docker push "$image:latest"
+          docker push "$image:sha-$short_sha"
+          echo "Published $image:latest and $image:sha-$short_sha" >> "$GITHUB_STEP_SUMMARY"

@@ -2,9 +2,8 @@ import json
 
 from django.http import JsonResponse
 from django.shortcuts import render
-from django.views.decorators.http import require_GET, require_POST
-
 from django.utils.translation import gettext as _
+from django.views.decorators.http import require_GET, require_POST
 
 from ..services import get_ner_predictor, get_resolver
 from ..services.nlp import primary_landmark

@@ -1,7 +1,8 @@
 from django.conf import settings
 from django.templatetags.static import static
 from django.urls import reverse
-from django.utils.translation import get_language, get_language_bidi, gettext as _
+from django.utils.translation import get_language, get_language_bidi
+from django.utils.translation import gettext as _
 
 from . import services
 from .constants import BUILDING_COLORS, CATEGORY_LABELS, LANGUAGE_LABELS, MATCH_LABELS

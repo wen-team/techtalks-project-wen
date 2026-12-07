@@ -11,8 +11,14 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from ..constants import DEFAULT_LINK_LIFETIME
 from ..forms import AddressDetailsForm, AddressEditForm, LinkForm
 from ..services import get_repository, get_resolver
+from .common import (
+    address_data_from_form,
+    card_initial,
+    is_htmx,
+    map_payload,
+    owner_card_or_404,
+)
 from .public import resolve_payload
-from .common import address_data_from_form, card_initial, is_htmx, map_payload, owner_card_or_404
 
 
 def _greeting() -> str:

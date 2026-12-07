@@ -2,13 +2,13 @@
 import secrets
 
 from django.conf import settings
+
+# Create your models here.
+# GeoDjango models: same as django.db.models, plus map fields like PointField
+from django.contrib.gis.db import models
 from django.utils import timezone
 
 from .storage import PrivateStorage
-# Create your models here.
-
-# GeoDjango models: same as django.db.models, plus map fields like PointField
-from django.contrib.gis.db import models
 
 
 class Landmark(models.Model):
