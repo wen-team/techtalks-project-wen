@@ -67,10 +67,10 @@ jobs:
             wen-web:candidate \
             sh -c "python manage.py check && python manage.py migrate --noinput"
 
-      - name: Smoke test - start the server and request the landing page
+      - name: Smoke test - start the production server (gunicorn, DEBUG off)
         run: |
           docker run -d --name wen-smoke --network host \
-            -e DEBUG=1 \
+            -e DEBUG=0 \
             -e SECRET_KEY=github-cd-smoke-test-key \
             -e DJANGO_ALLOWED_HOSTS="localhost 127.0.0.1" \
             -e SQL_ENGINE=django.contrib.gis.db.backends.postgis \
@@ -79,11 +79,11 @@ jobs:
             -e SQL_PASSWORD=hello_django \
             -e SQL_HOST=127.0.0.1 \
             -e SQL_PORT=5432 \
-            wen-web:candidate \
-            python manage.py runserver 0.0.0.0:8000
+            wen-web:candidate
           for i in $(seq 1 30); do
-            if curl -fsS -o /dev/null http://localhost:8000/; then
-              echo "Landing page responded OK"
+            if curl -fsS -o /dev/null http://localhost:8000/ \
+              && curl -fsS -o /dev/null http://localhost:8000/static/wen/css/base.css; then
+              echo "Landing page and static files responded OK"
               exit 0
             fi
             sleep 2

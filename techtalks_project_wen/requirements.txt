@@ -6,3 +6,5 @@ psycopg-binary==3.3.9
 sqlparse==0.6.1
 rapidfuzz>=3.14
 coverage
+gunicorn==27.0.1
+whitenoise==6.12.0
