@@ -8,10 +8,11 @@
     <p class="field__error">{% icon "triangle-alert" 15 %}{% translate "Something went wrong. Check your connection and try again." %}</p>
   {% else %}
     <p class="driver__kicker">{% translate "At the landmark?" %}</p>
-    <form class="landmark-check__actions" method="post" action="{% url 'web:driver_landmark' token %}" hx-post="{% url 'web:driver_landmark' token %}" hx-target="#landmark-check" hx-swap="innerHTML">
+    <form class="landmark-check__actions" method="post" action="{% url 'web:driver_landmark' token %}" hx-post="{% url 'web:driver_landmark' token %}" hx-target="#landmark-check" hx-swap="innerHTML"
+          hx-disabled-elt="find button" x-data="{ busy: '' }" @htmx:after-request="busy = ''">
       {% csrf_token %}
-      <button class="btn btn--lg" type="submit" name="verdict" value="confirmed">{% icon "check" %}{% translate "Yes, I'm here" %}</button>
-      <button class="btn btn--lg btn--ghost" type="submit" name="verdict" value="rejected">{% icon "x" %}{% translate "Landmark is wrong" %}</button>
+      <button class="btn btn--lg" type="submit" name="verdict" value="confirmed" @click="busy = 'confirmed'" :class="{ 'is-loading': busy === 'confirmed' }">{% icon "check" %}{% translate "Yes, I'm here" %}</button>
+      <button class="btn btn--lg btn--ghost" type="submit" name="verdict" value="rejected" @click="busy = 'rejected'" :class="{ 'is-loading': busy === 'rejected' }">{% icon "x" %}{% translate "Landmark is wrong" %}</button>
     </form>
   {% endif %}
 </div>

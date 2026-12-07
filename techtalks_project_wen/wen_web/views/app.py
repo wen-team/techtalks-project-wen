@@ -18,6 +18,7 @@ from .common import (
     map_payload,
     owner_card_or_404,
 )
+from .public import resolve_payload
 
 
 def _greeting() -> str:
@@ -124,7 +125,7 @@ def address_create(request):
                 "lng": form.cleaned_data.get("pin_lng"),
                 "source": request.POST.get("pin_source", "landmark"),
             },
-            "resolution": resolver.resolve(request.POST.get("description", "")).to_dict()
+            "resolution": resolve_payload(request.POST.get("description", ""))
             if len(request.POST.get("description", "")) >= 6 else None,
         }
         return render(request, "wen/app/create.html", _create_context(form, step=3, initial_state=state), status=422)
