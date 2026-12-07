@@ -58,7 +58,7 @@ def extract_spans(words: list[str], tags: list[str]) -> list[LandmarkSpan]:
     """BIO tags -> landmark spans. Same rules as LandmarkNERPredictor._extract_spans."""
     spans: list[LandmarkSpan] = []
     current: LandmarkSpan | None = None
-    for idx, (word, tag) in enumerate(zip(words, tags)):
+    for idx, (word, tag) in enumerate(zip(words, tags, strict=True)):
         if tag == "B-LANDMARK":
             if current is not None:
                 spans.append(current)
