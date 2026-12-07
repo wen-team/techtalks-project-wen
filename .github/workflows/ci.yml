@@ -54,7 +54,7 @@ jobs:
         run: |
           cat > .env.dev <<'EOF'
           DEBUG=1
-          SECRET_KEY=github-ci-test-key
+          SECRET_KEY=${{ secrets.DJANGO_SECRET_KEY || 'github-ci-test-key' }}
           DJANGO_ALLOWED_HOSTS="localhost 127.0.0.1 testserver"
           SQL_ENGINE=django.contrib.gis.db.backends.postgis
           SQL_DATABASE=hello_django_dev

@@ -57,7 +57,7 @@ jobs:
         run: |
           docker run --rm --network host \
             -e DEBUG=0 \
-            -e SECRET_KEY=github-cd-smoke-test-key \
+            -e SECRET_KEY="${{ secrets.DJANGO_SECRET_KEY || 'github-cd-smoke-test-key' }}" \
             -e DJANGO_ALLOWED_HOSTS="localhost 127.0.0.1" \
             -e SQL_ENGINE=django.contrib.gis.db.backends.postgis \
             -e SQL_DATABASE=hello_django_dev \
@@ -72,7 +72,7 @@ jobs:
         run: |
           docker run -d --name wen-smoke --network host \
             -e DEBUG=0 \
-            -e SECRET_KEY=github-cd-smoke-test-key \
+            -e SECRET_KEY="${{ secrets.DJANGO_SECRET_KEY || 'github-cd-smoke-test-key' }}" \
             -e DJANGO_ALLOWED_HOSTS="localhost 127.0.0.1" \
             -e SQL_ENGINE=django.contrib.gis.db.backends.postgis \
             -e SQL_DATABASE=hello_django_dev \
