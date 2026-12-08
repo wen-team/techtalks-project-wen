@@ -101,7 +101,7 @@ class Command(BaseCommand):
             ]
             Landmark.objects.bulk_create(landmarks, batch_size=BATCH)  # fills each landmark's id
 
-            aliases = [a for lm, row in zip(landmarks, data.landmarks) for a in alias_rows(lm, row)]
+            aliases = [a for lm, row in zip(landmarks, data.landmarks, strict=True) for a in alias_rows(lm, row)]
             LandmarkAlias.objects.bulk_create(aliases, batch_size=BATCH)
 
             self.stdout.write("  giving every landmark the area of its nearest place ...")
