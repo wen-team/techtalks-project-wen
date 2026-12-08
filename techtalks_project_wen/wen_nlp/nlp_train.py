@@ -138,6 +138,11 @@ def main():
         num_labels=len(LABEL_LIST),
         id2label=ID2LABEL,
         label2id=LABEL2ID,
+        # transformers 5 loads weights in the checkpoint's dtype by default ("auto"), and
+        # mdeberta-v3 is saved in fp16. Training fp16 weights directly loses the small updates
+        # (the model never learns: recall 0) and breaks fp16 mixed precision. Keep fp32 master
+        # weights; fp16=True below still runs the maths in half precision on the GPU.
+        dtype=torch.float32,
     )
 
     training_args = TrainingArguments(
