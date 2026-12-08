@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 import torch
 from datasets import Dataset, DatasetDict
+from ner_align import aligned_labels
 from ner_metrics import entity_scores, span_text
 from transformers import (
     AutoModelForTokenClassification,
@@ -71,27 +72,14 @@ def align_labels_with_tokens(tokenizer, examples, max_length=MAX_LENGTH):
         is_split_into_words=True,
     )
 
-    aligned_labels = []
-    for batch_idx, word_labels in enumerate(examples["ner_tags"]):
-        word_ids = tokenized.word_ids(batch_index=batch_idx)
-        previous_word_idx = None
-        label_ids = []
+    # The label goes on each word's first real piece (never a bare "▁"), see ner_align.py.
+    # Every other piece gets -100 so the loss is computed once per word.
+    labels = [
+        aligned_labels(tokenized.tokens(batch_index=i), tokenized.word_ids(batch_index=i), word_labels)
+        for i, word_labels in enumerate(examples["ner_tags"])
+    ]
 
-        for word_idx in word_ids:
-            if word_idx is None:
-                # Special tokens ([CLS], [SEP], pads) are ignored in loss
-                label_ids.append(-100)
-            elif word_idx != previous_word_idx:
-                # First subword of a word keeps its original BIO label
-                label_ids.append(word_labels[word_idx])
-            else:
-                # Continuation subwords are masked so loss is computed once per word
-                label_ids.append(-100)
-            previous_word_idx = word_idx
-
-        aligned_labels.append(label_ids)
-
-    tokenized["labels"] = aligned_labels
+    tokenized["labels"] = labels
     return tokenized
 
 
