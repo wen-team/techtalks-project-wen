@@ -229,3 +229,10 @@ techtalks_project_wen/staticfiles/
 
 # Geofabrik OSM extracts (PW-24): too big for git, download them
 *.osm.pbf
+
+#ignore scratch files
+scratch.py
+
+# sensitive real data
+ner_train*
+twitter_leb.csv
