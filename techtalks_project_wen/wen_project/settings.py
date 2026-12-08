@@ -165,10 +165,18 @@ WEN_MEDIA_DIR = BASE_DIR / 'media' / 'wen_cards'
 # "db" = PostgreSQL address store (wen_api.repository). Falls back to WEN_SERVICE_BACKEND.
 WEN_REPOSITORY_BACKEND = os.environ.get('WEN_REPOSITORY_BACKEND', WEN_SERVICE_BACKEND)
 WEN_RESOLVER_BACKEND = os.environ.get('WEN_RESOLVER_BACKEND', WEN_SERVICE_BACKEND)
-# Landmark NER (wen_nlp). "mock" returns the model's output shape until its API exists.
+# Landmark NER (wen_nlp), run as background jobs (wen_web/services/nlp_jobs.py).
+# "mock" = simulated model, no network. "api" = the NLP API at WEN_NLP_API_URL.
 WEN_NLP_BACKEND = os.environ.get('WEN_NLP_BACKEND', 'mock')
-# Seconds the mock NER waits per request, e.g. 3, to try the loading state. 0 in normal use.
+# Seconds a mock NER job takes, e.g. 3, to try the loading state. 0 in normal use.
 WEN_MOCK_NLP_DELAY = float(os.environ.get('WEN_MOCK_NLP_DELAY', '0') or 0)
+# The NLP API, e.g. http://nlp:8001/api/nlp (contract: wen_web/README.md, "NLP API contract").
+WEN_NLP_API_URL = os.environ.get('WEN_NLP_API_URL', '')
+WEN_NLP_API_KEY = os.environ.get('WEN_NLP_API_KEY', '')
+# Seconds to wait for each call to the NLP API.
+WEN_NLP_API_TIMEOUT = float(os.environ.get('WEN_NLP_API_TIMEOUT', '5') or 5)
+# After this many seconds a job still running is given up on, and the user gets map matches only.
+WEN_NLP_JOB_TIMEOUT = float(os.environ.get('WEN_NLP_JOB_TIMEOUT', '30') or 30)
 WEN_MAP_TILES = {
     'url': os.environ.get(
         'WEN_MAP_TILE_URL',

@@ -84,10 +84,10 @@
             <p class="said__text" dir="auto" x-text="description"></p>
           </div>
           <p class="resolving__title"><span class="spinner" aria-hidden="true"></span>{% translate "Reading your directions" %}</p>
+          {# The steps follow the server's background job (queued, then running), not a timer. #}
           <ol class="resolving__steps">
-            <li :class="stage > 0 ? 'is-done' : 'is-active'"><span class="resolving__mark" aria-hidden="true"></span>{% translate "Finding the landmarks in your text" %}</li>
-            <li :class="stage > 1 ? 'is-done' : (stage === 1 ? 'is-active' : '')"><span class="resolving__mark" aria-hidden="true"></span>{% translate "Choosing the primary landmark" %}</li>
-            <li :class="stage === 2 ? 'is-active' : ''"><span class="resolving__mark" aria-hidden="true"></span>{% translate "Placing it on the map" %}</li>
+            <li :class="stage > 0 ? 'is-done' : 'is-active'"><span class="resolving__mark" aria-hidden="true"></span>{% translate "Waiting for the language model" %}</li>
+            <li :class="stage === 1 ? 'is-active' : ''"><span class="resolving__mark" aria-hidden="true"></span>{% translate "Finding the landmarks in your text" %}</li>
           </ol>
           <div class="resolving__skeleton" aria-hidden="true">
             <div class="skeleton-choice"><span class="skeleton skeleton--dot"></span><span class="skeleton-choice__lines"><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span></div>
@@ -118,6 +118,8 @@
           <p class="said__text" dir="auto" x-html="highlighted"></p>
           <button type="button" class="link-btn text-sm" @click="step = 1; $nextTick(() => $refs.description.focus())">{% icon "pencil" 15 %}{% translate "Edit description" %}</button>
         </div>
+
+        <p class="field__hint" x-show="resolution && resolution.nlp_error" x-cloak>{% translate "Landmark detection isn't available right now, so these matches come from the map only." %}</p>
 
         <div class="primary-lm" x-show="primary">
           <span class="primary-lm__node">{% icon "landmark" 18 %}</span>
