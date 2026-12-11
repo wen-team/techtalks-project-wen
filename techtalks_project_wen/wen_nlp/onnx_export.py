@@ -4,7 +4,7 @@ Make the trained NER model small for the server: ONNX + int8, then check it is a
     python onnx_export.py --model C:\\wen-ner\\v3\\best_model --output C:\\wen-ner\\onnx
 
 1. exports the PyTorch model to ONNX (fp32)
-2. quantizes the weights to 8 bits (about 3x smaller, faster on CPU)
+2. quantizes the embedding table to 8 bits (2x smaller, same F1; --all-weights: 3x smaller)
 3. saves tokenizer.json and labels.json next to it (all OnnxLandmarkNERPredictor needs)
 4. scores the PyTorch model and the int8 model on ner_dev.csv / ner_test.csv and prints
    size, entity F1, exact match and speed, so we only ship int8 if it is as good
@@ -29,25 +29,27 @@ from transformers import AutoModelForTokenClassification, AutoTokenizer
 HERE = Path(__file__).parent
 
 
-def quantize(out: Path):
-    """8-bit weights for the embedding table (Gather) and the weight MatMuls: 1.1 GB -> 338 MB.
+def quantize(out: Path, all_weights: bool = False):
+    """8-bit weights, measured on the v3 model (fp32: dev F1 0.841, test F1 0.904):
 
-    What we measured on the v3 model (dev F1, fp32 = 0.8406):
-    - signed int8 weights: F1 0 on a CPU without VNNI (the int8 x uint8 math overflows), even per channel
-    - unsigned int8 weights (used here): F1 0.834, works on every CPU
-    - also quantizing the attention-score MatMuls (activation x activation) breaks DeBERTa, so only
-      MatMuls with a weight matrix are quantized (MatMulConstBOnly)
+    - default, embedding table only (Gather): 1.1 GB -> 536 MB, dev F1 unchanged. The embedding
+      table is 70% of mDeBERTa (250k words x 768), so this is most of the saving for free.
+    - all_weights, also the weight MatMuls as unsigned int8: 338 MB and 5x faster than PyTorch,
+      but test F1 drops to 0.868. Use it only if the server runs short of RAM.
+
+    Signed int8 MatMul weights give F1 0 on CPUs without VNNI (the int8 x uint8 math overflows),
+    and quantizing the attention-score MatMuls (activation x activation) breaks DeBERTa too, so
+    all_weights uses unsigned weights and only MatMuls that have a weight matrix.
     """
-    quantize_dynamic(
-        str(out / "model.onnx"),
-        str(out / "model_int8.onnx"),
-        weight_type=QuantType.QUInt8,
-        op_types_to_quantize=["MatMul", "Gather"],
-        extra_options={"MatMulConstBOnly": True},
-    )
+    if all_weights:
+        options = dict(weight_type=QuantType.QUInt8, op_types_to_quantize=["MatMul", "Gather"],
+                       extra_options={"MatMulConstBOnly": True})
+    else:
+        options = dict(weight_type=QuantType.QInt8, op_types_to_quantize=["Gather"])
+    quantize_dynamic(str(out / "model.onnx"), str(out / "model_int8.onnx"), **options)
 
 
-def export(model_dir: Path, out: Path):
+def export(model_dir: Path, out: Path, all_weights: bool = False):
     out.mkdir(parents=True, exist_ok=True)
     tokenizer = AutoTokenizer.from_pretrained(model_dir)
     model = AutoModelForTokenClassification.from_pretrained(model_dir, dtype=torch.float32).eval()
@@ -67,7 +69,7 @@ def export(model_dir: Path, out: Path):
         opset_version=17,
         dynamo=False,  # the classic exporter handles DeBERTa's attention reliably
     )
-    quantize(out)
+    quantize(out, all_weights)
     tokenizer.backend_tokenizer.save(str(out / "tokenizer.json"))
     (out / "labels.json").write_text(json.dumps(model.config.id2label, indent=2), encoding="utf-8")
     return tokenizer, model
@@ -122,10 +124,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--model", required=True, help="folder of the trained model (best_model)")
     parser.add_argument("--output", required=True, help="folder for the ONNX model")
+    parser.add_argument("--all-weights", action="store_true",
+                        help="also quantize the MatMuls: 338 MB instead of 536 MB, but test F1 0.868 instead of 0.904")
     args = parser.parse_args()
 
     model_dir, out = Path(args.model), Path(args.output)
-    tokenizer, model = export(model_dir, out)
+    tokenizer, model = export(model_dir, out, args.all_weights)
 
     def mb(path):
         path = Path(path)
