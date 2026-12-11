@@ -26,7 +26,10 @@ LANDMARK_AREA = None
 # Set to True once we add Arabic-script sentences.
 INCLUDE_ARABIC_SCRIPT = False
 ARABIC = re.compile(r"[\u0600-\u06ff]")
-templates = ["landmark", "restaurant", "direction", "area", "floor", "person", "day", "time", "thing"]
+templates = [
+    "landmark", "restaurant", "direction", "area", "floor", "person", "day", "time", "thing",
+    "category", "suffix",
+]
 file_directory = Path(__file__).parent
 train_data_sentences_name = "ner_train_sentences.txt"
 train_data_path = file_directory.joinpath(train_data_sentences_name)
@@ -118,8 +121,22 @@ template_usage_dict["thing"] = [
     "Python script", "Git branch", "Instagram post", "Netflix account", "exam", "quiz",
 ]
 
+# PW-35: kinds of place ("el monastery at X", "3and el pharmacy"), always O
+template_usage_dict["category"] = [
+    "monastery", "church", "mosque", "castle", "palace", "museum", "library", "market", "souk",
+    "spring", "reserve", "beach", "park", "garden", "hotel", "restaurant", "cafe", "coffee shop",
+    "mall", "university", "school", "hospital", "clinic", "pharmacy", "bank", "office", "barber",
+    "salon", "gym", "bakery", "supermarket", "gas station", "dentist", "lecture hall", "gate",
+    "bridge", "viewpoint", "trail", "harbor", "fortress", "temple", "ruins",
+]
+# words people add after a name that are not part of it ("X rooftop", "X ruins")
+template_usage_dict["suffix"] = [
+    "rooftop", "ruins", "cellars", "entrance", "parking", "gate", "branch", "terrace", "garden",
+    "area", "side", "main entrance", "back door", "building", "lobby", "basement", "kitchen",
+]
+
 # these templates cannot have their items consumed!
-nc_templates = ("direction", "area", "floor", "person", "day", "time", "thing")
+nc_templates = ("direction", "area", "floor", "person", "day", "time", "thing", "category", "suffix")
 
 landmarks_df = (
     pd.read_csv(landmarks_path)
