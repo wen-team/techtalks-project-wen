@@ -18,13 +18,19 @@ and return it from ``wen_web.services.get_ner_predictor()``.
 
 from __future__ import annotations
 
+import json
+import logging
 import re
 import time
+import urllib.request
 from abc import ABC, abstractmethod
 from typing import TypedDict
+from urllib.parse import urlparse
 
 from .mock_resolver import MockLandmarkResolver
 from .types import Resolution
+
+log = logging.getLogger(__name__)
 
 # Same tokenizer as wen_nlp/ner_inference.py: words (Arabizi digits included) and punctuation.
 TOKEN_RE = re.compile(r"\w+|[^\w\s]")
@@ -169,6 +175,68 @@ class MockLandmarkNERPredictor(LandmarkNER):
         for k in indices[1:]:
             tags[k] = "I-LANDMARK"
 
+MAX_NER_TOKENS = 2000
+
+
+def clean_prediction(text: str, data: object) -> NerPrediction | None:
+    """Check an answer from the NLP service. Returns None if it is not usable.
+
+    Only ``tokens`` and ``tags`` are used. The spans are rebuilt from the tags here, so a
+    wrong or malicious answer can never hand us token positions that do not exist.
+    """
+    if not isinstance(data, dict):
+        return None
+    tokens, tags = data.get("tokens"), data.get("tags")
+    if not isinstance(tokens, list) or not isinstance(tags, list):
+        return None
+    if len(tokens) != len(tags) or len(tokens) > MAX_NER_TOKENS:
+        return None
+    if not all(isinstance(token, str) for token in tokens) or any(tag not in LABELS for tag in tags):
+        return None
+    return {"text": text, "tokens": tokens, "tags": tags, "landmarks": extract_spans(tokens, tags)}
+
+
+class HttpLandmarkNERPredictor(LandmarkNER):
+    """Asks the NLP service (wen_nlp/service.py) which words of a description name a landmark.
+
+    It never raises and never makes the user wait long. If the service is slow, down or
+    answers nonsense, the result is "no landmarks found", and the resolver still works on
+    its own. After a failure it stops asking for ``RETRY_AFTER_SECONDS``.
+    """
+
+    simulated = False
+    RETRY_AFTER_SECONDS = 30
+
+    def __init__(self, url: str, timeout: float = 3.0) -> None:
+        if urlparse(url).scheme not in ("http", "https"):
+            raise ValueError(f"WEN_NLP_URL must start with http:// or https://, got {url!r}")
+        self.url = url
+        self.timeout = float(timeout)
+        self._down_until = 0.0
+
+    def predict(self, text: str) -> NerPrediction:
+        nothing: NerPrediction = {"text": text, "tokens": [], "tags": [], "landmarks": []}
+        if time.monotonic() < self._down_until:
+            return nothing
+        request = urllib.request.Request(
+            self.url,
+            data=json.dumps({"text": text}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:  # nosec B310
+                data = json.load(response)
+        except (OSError, ValueError) as exc:  # unreachable, timeout, bad HTTP status, bad JSON
+            log.warning("NLP service failed: %s", exc)
+            self._down_until = time.monotonic() + self.RETRY_AFTER_SECONDS
+            return nothing
+        prediction = clean_prediction(text, data)
+        if prediction is None:
+            log.warning("NLP service sent an unusable answer")
+            self._down_until = time.monotonic() + self.RETRY_AFTER_SECONDS
+            return nothing
+        return prediction
 
 def token_char_ranges(text: str, tokens: list[str]) -> list[tuple[int, int]]:
     """Character range of each token in ``text`` (the predictor only returns token indices)."""
