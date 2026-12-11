@@ -59,3 +59,15 @@ In order to call the NER model from an external API or service, please setup the
 Keep in mind that:
 - This class should not be regenerated on every request, so you need to set up some persistence mechanism in order to keep the model inference engine running on server start, **not** on request.
 - Inference might take a long time even if the model is relatively lightweight. Do not depend on the model's speed and implement a task or queue system to wait for the result.
+## Small model for the server (ONNX + int8)
+
+The server has 8 GB of RAM, so the service should not load the 1.1 GB fp32 PyTorch model.
+
+```
+pip install onnx onnxruntime onnxscript
+python onnx_export.py --model C:\wen-ner\v3\best_model --output C:\wen-ner\onnx
+```
+
+It exports the model to ONNX, quantizes it to int8 (about 4x smaller), checks the ONNX file gives the same logits as PyTorch, and prints size, entity F1, exact match and speed for PyTorch vs int8 on dev and test. Ship the int8 model only if its F1 is as good.
+
+On the server, `OnnxLandmarkNERPredictor(folder)` (`ner_inference_onnx.py`) returns exactly what `LandmarkNERPredictor.predict()` returns, but needs only `onnxruntime`, `tokenizers` and `numpy` (no torch, no transformers), so the service image drops torch too. The folder needs `model_int8.onnx`, `tokenizer.json` and `labels.json`.
