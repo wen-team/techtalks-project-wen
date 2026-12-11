@@ -236,3 +236,4 @@ scratch.py
 # sensitive real data
 ner_train*
 twitter_leb.csv
+techtalks_project_wen/models/
