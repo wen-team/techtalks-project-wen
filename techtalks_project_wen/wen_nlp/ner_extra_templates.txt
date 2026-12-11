@@ -1,0 +1,60 @@
+# PW-35: extra templates (synthetic, safe to commit) added to ner_train_sentences.txt.
+# <<landmark>> / <<restaurant>> = a landmark (B-/I-LANDMARK). Everything else is O:
+# {{ area }} town or neighbourhood, {{ person }} a first name, {{ day }}, {{ time }}, {{ thing }}.
+# Lines starting with # are ignored.
+
+# 1. Areas are NOT landmarks
+ana b {{ area }} 7ad <<landmark>>
+meet me at <<landmark>> in {{ area }}
+el <<landmark>> b {{ area }} sakra lyom
+we went to <<landmark>> in {{ area }} last week
+ana nezel men {{ area }} la <<landmark>>
+3am estanna 2eddem <<landmark>> b {{ area }}
+the delivery is for <<restaurant>> in {{ area }}
+khod el taxi men {{ area }} w nzal 3and <<landmark>>
+I live in {{ area }} near <<landmark>>
+b {{ area }} fi <<landmark>> ktir 7elo
+ana mn {{ area }} bas sakin b {{ area }}
+el traffic men {{ area }} la {{ area }} ktir 3al2a
+we drove from {{ area }} to {{ area }} yesterday
+{{ area }} is far from {{ area }}
+
+# 2. The landmark ends where its name ends (words after it are O)
+meet me 7ad <<landmark>> at {{ time }}
+yalla nlte2e 3and <<landmark>> el sa3a {{ time }}
+<<landmark>> downtown is open late
+let's grab a coffee at <<restaurant>> by the sea
+we had lunch at <<restaurant>> on the corniche
+el tourists byetsawaro 7ad <<landmark>> kel yom
+nzalne 3and <<landmark>> instead of {{ area }}
+ana 7ad <<landmark>> tene bineye 3al {{ direction }}
+we are going to <<landmark>> next {{ day }}
+<<landmark>> was crowded on {{ day }} night
+fawwet 3al shere3 ba3d <<landmark>> w liff {{ direction }}
+el bineye wara <<landmark>> , {{ floor }} floor
+
+# 3. Two landmarks next to each other stay two landmarks
+meet us near <<landmark>> at <<landmark>> around {{ time }}
+3am nemshi men <<landmark>> la <<landmark>>
+we walked from <<landmark>> to <<landmark>>
+el class b <<landmark>> at <<landmark>> starts at {{ time }}
+ana bein <<landmark>> w <<landmark>>
+park 7ad <<restaurant>> , 2eddem <<landmark>>
+
+# 4. People, days, times and things are NOT landmarks
+{{ person }} is coming on {{ day }}
+shouf {{ person }} b {{ area }} ba3d el deher
+2ol la {{ person }} ye7kine {{ day }}
+{{ person }} w {{ person }} 3am yestannouk
+did {{ person }} send the {{ thing }} ?
+ktib el notes w b3atlon 3al group chat
+can you check the {{ thing }} before {{ day }} ?
+3am beshtre {{ thing }} jdid online
+{{ person }} is preparing the {{ thing }} for {{ day }}
+el meeting {{ day }} el sa3a {{ time }}
+let's review the {{ thing }} together {{ day }}
+wallah t3ebet men el shoghol this week
+ana msh fade {{ day }} , khalliha {{ day }}
+ba3atlak el {{ thing }} 3al WhatsApp
+{{ person }} 3ayyet la {{ person }} bel {{ day }}
+el {{ thing }} ma 3am yechteghel , chou ba3mel ?
