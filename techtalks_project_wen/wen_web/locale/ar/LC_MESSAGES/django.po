@@ -984,14 +984,16 @@ msgstr "كتبتَ"
 msgid "Reading your directions"
 msgstr "نقرأ إرشاداتك"
 
+msgid "Waiting for the language model"
+msgstr "ننتظر نموذج اللغة"
+
 msgid "Finding the landmarks in your text"
 msgstr "نبحث عن المعالم في النص"
 
-msgid "Choosing the primary landmark"
-msgstr "نختار المعلم الرئيسي"
-
-msgid "Placing it on the map"
-msgstr "نضعه على الخريطة"
+msgid ""
+"Landmark detection isn't available right now, so these matches come from "
+"the map only."
+msgstr "التعرّف على المعالم غير متاح الآن، لذلك هذه النتائج من الخريطة فقط."
 
 msgid "Still working. Some descriptions take a few seconds."
 msgstr "لا نزال نعمل. بعض الأوصاف تستغرق بضع ثوانٍ."

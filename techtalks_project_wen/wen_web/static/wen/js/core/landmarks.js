@@ -1,4 +1,4 @@
-// Helpers for the NER output returned by POST /ui-api/resolve/ (see wen_web/services/nlp.py).
+// Helpers for the NER output in a resolve result (see wen_web/services/nlp.py and nlp_jobs.py).
 import { escapeHtml } from "./format.js";
 
 /** Character range of every NER landmark span: the model only gives token indices. */

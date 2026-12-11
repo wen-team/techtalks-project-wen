@@ -1,6 +1,6 @@
 """Landmark NER (named-entity recognition) for the frontend.
 
-The NLP lane's model lives on the ``nlp`` branch (``wen_nlp/ner_inference.py``).
+The NLP lane's model lives in ``wen_nlp/ner_inference.py``.
 ``LandmarkNERPredictor.predict(text)`` returns a plain dictionary::
 
     {
@@ -10,10 +10,9 @@ The NLP lane's model lives on the ``nlp`` branch (``wen_nlp/ner_inference.py``).
         "landmarks": [{"text": "Mar Elias church", "start_token": 1, "end_token": 4}],
     }
 
-Until that model is served behind an API (next sprint), ``MockLandmarkNERPredictor``
-returns the *same dictionary* so the UI and the resolver can be built against it.
-To switch to the real model later, add a class with the same ``predict`` method
-and return it from ``wen_web.services.get_ner_predictor()``.
+``MockLandmarkNERPredictor`` returns the *same dictionary* so the UI and the resolver
+work without the model. The real model is reached through the NLP API as a background
+job: see ``nlp_jobs.py`` and ``WEN_NLP_BACKEND``.
 """
 
 from __future__ import annotations
