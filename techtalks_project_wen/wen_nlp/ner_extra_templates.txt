@@ -1,0 +1,92 @@
+# PW-35: extra templates (synthetic, safe to commit) added to ner_train_sentences.txt.
+# <<landmark>> / <<restaurant>> = a landmark (B-/I-LANDMARK). Everything else is O:
+# {{ area }} town or neighbourhood, {{ person }} first name, {{ day }}, {{ time }}, {{ thing }},
+# {{ category }} kind of place (monastery, pharmacy...), {{ suffix }} word after a name (rooftop...).
+# Written from scratch: do NOT copy sentences from ner_dev.csv / ner_test.csv here
+# (test_extra_templates_do_not_copy_eval_data checks it), or the scores stop meaning anything.
+# Lines starting with # are ignored.
+
+# 1. Areas are not landmarks
+ana sakin b {{ area }} , 2rib men <<landmark>>
+fi zaw2a ktir b {{ area }} 3and <<landmark>>
+eja el order 3a <<restaurant>> b {{ area }}
+I'm parked right outside <<landmark>> in {{ area }}
+mn {{ area }} la {{ area }} bte5od nos se3a
+ana tla3et men {{ area }} w wselt 3a <<landmark>>
+our office moved from {{ area }} to {{ area }}
+nehna b {{ area }} , el 3onwen 7ad <<landmark>>
+I grew up in {{ area }} but I work in {{ area }}
+el sha2a b {{ area }} , mafrou2 <<landmark>>
+mshina men {{ area }} 3a2ab ma tsakkar el tari2
+sakkaro el autostrade bein {{ area }} w {{ area }}
+
+# 2. The landmark ends where its name ends
+el delivery 2alle ye5od 10 d2aye2 la <<landmark>> mn hon
+I'll be waiting by <<landmark>> around {{ time }}
+<<landmark>> closes early on {{ day }}
+khallina nshouf ba3d 2eddem <<landmark>> {{ day }} el se3a {{ time }}
+w2of 3ala jamb <<landmark>> w 3ayyetle
+<<restaurant>> has the best manakish in town
+el bineye el 3ab2a 3al {{ direction }} ba3d <<landmark>>
+<<landmark>> got renovated last year
+fi 7ajez 2abl <<landmark>> bi shwayye , dir {{ direction }}
+<<landmark>> , {{ floor }} floor , apartment 4
+
+# 3. Two landmarks side by side stay two landmarks
+el meeting point bein <<landmark>> w <<landmark>>
+from <<landmark>> it's a short walk to <<landmark>>
+<<landmark>> is right across from <<landmark>>
+shi 200 metre ba3d <<landmark>> bi tla3 <<landmark>>
+the shuttle stops at <<landmark>> then at <<landmark>>
+2eddem <<restaurant>> , 7ad <<landmark>>
+
+# 4. People, days, times and things are not landmarks
+{{ person }} ma 3am yrod 3al telephone
+2alet {{ person }} enno ra7 tetla2a ma3 {{ person }} {{ day }}
+{{ person }} borrowed my {{ thing }} and never returned it
+please send me the {{ thing }} by {{ day }}
+el {{ thing }} 5erib mn embere7
+{{ person }} fixed the {{ thing }} in five minutes
+do we still have class on {{ day }} ?
+el mo7adara {{ day }} sar badda tkoun el se3a {{ time }}
+I forgot my {{ thing }} at home again
+{{ person }} 3am yshtghel 3al {{ thing }} kel el layl
+wa2ta tkhallis el {{ thing }} 5abberne
+{{ person }} and {{ person }} are flying back {{ day }}
+
+# 5. "el monastery at X": the kind of place before the name is O
+the {{ category }} near <<landmark>> was closed
+zerna el {{ category }} 7ad <<landmark>>
+el {{ category }} ta3et <<landmark>> 2adime ktir
+fi {{ category }} jdide 2eddem <<landmark>>
+they rebuilt the {{ category }} next to <<landmark>>
+mnetla2a 3and el {{ category }} mn ba3d <<landmark>>
+
+# 6. A bare place word ("el pharmacy", "the office") is not a landmark
+ana 3al tari2 3al {{ category }} , bas 5allis
+fi {{ category }} fat7a hala2 b {{ area }} ?
+lazem mou2 3al {{ category }} 2abl el se3a {{ time }}
+the {{ category }} downstairs is open 24 hours
+5allas el dawa , ra7 jib mn el {{ category }}
+{{ person }} 3am yestanna bel {{ category }}
+el {{ category }} kenet malyene el sobe7
+
+# 7. Words after the name are not part of it
+nlte2e 3al {{ suffix }} taba3 <<landmark>>
+<<landmark>> {{ suffix }} is being repaired
+I left the car at <<landmark>> {{ suffix }}
+fi wa7ad nater 3and <<restaurant>> {{ suffix }}
+
+# 8. The landmark right after a small word ("b", "fi", "near")
+kenna sahranin b <<landmark>> la nos el layl
+ana fi <<landmark>> , ta3a la 3ende
+there's a protest near <<landmark>> today
+sa2alt 3an <<landmark>> bas ma 7ada 3erif
+e5edna souwar b <<landmark>> kel el nhar
+5allas el bnzin 2rib <<landmark>>
+
+# 9. More areas after "3a" / "la" / "to"
+ra7in 3a {{ area }} {{ day }} la nzour 5alte
+2arrabet 3a {{ area }} bas ba3d bade se3a
+are you driving to {{ area }} or taking the bus ?
+nzelna 3a {{ area }} w rje3na 3a {{ area }}
