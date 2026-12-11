@@ -4,7 +4,7 @@ Make the trained NER model small for the server: ONNX + int8, then check it is a
     python onnx_export.py --model C:\\wen-ner\\v3\\best_model --output C:\\wen-ner\\onnx
 
 1. exports the PyTorch model to ONNX (fp32)
-2. quantizes the weights to int8 (about 4x smaller, faster on CPU)
+2. quantizes the weights to 8 bits (about 3x smaller, faster on CPU)
 3. saves tokenizer.json and labels.json next to it (all OnnxLandmarkNERPredictor needs)
 4. scores the PyTorch model and the int8 model on ner_dev.csv / ner_test.csv and prints
    size, entity F1, exact match and speed, so we only ship int8 if it is as good
@@ -29,6 +29,24 @@ from transformers import AutoModelForTokenClassification, AutoTokenizer
 HERE = Path(__file__).parent
 
 
+def quantize(out: Path):
+    """8-bit weights for the embedding table (Gather) and the weight MatMuls: 1.1 GB -> 338 MB.
+
+    What we measured on the v3 model (dev F1, fp32 = 0.8406):
+    - signed int8 weights: F1 0 on a CPU without VNNI (the int8 x uint8 math overflows), even per channel
+    - unsigned int8 weights (used here): F1 0.834, works on every CPU
+    - also quantizing the attention-score MatMuls (activation x activation) breaks DeBERTa, so only
+      MatMuls with a weight matrix are quantized (MatMulConstBOnly)
+    """
+    quantize_dynamic(
+        str(out / "model.onnx"),
+        str(out / "model_int8.onnx"),
+        weight_type=QuantType.QUInt8,
+        op_types_to_quantize=["MatMul", "Gather"],
+        extra_options={"MatMulConstBOnly": True},
+    )
+
+
 def export(model_dir: Path, out: Path):
     out.mkdir(parents=True, exist_ok=True)
     tokenizer = AutoTokenizer.from_pretrained(model_dir)
@@ -49,13 +67,7 @@ def export(model_dir: Path, out: Path):
         opset_version=17,
         dynamo=False,  # the classic exporter handles DeBERTa's attention reliably
     )
-    # int8 weights for MatMul and the embedding table (Gather): the big parts of the model
-    quantize_dynamic(
-        str(out / "model.onnx"),
-        str(out / "model_int8.onnx"),
-        weight_type=QuantType.QInt8,
-        op_types_to_quantize=["MatMul", "Gather"],
-    )
+    quantize(out)
     tokenizer.backend_tokenizer.save(str(out / "tokenizer.json"))
     (out / "labels.json").write_text(json.dumps(model.config.id2label, indent=2), encoding="utf-8")
     return tokenizer, model
