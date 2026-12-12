@@ -1,3 +1,5 @@
+import csv
+import json
 import random
 import re
 from pathlib import Path
@@ -16,8 +18,14 @@ Note that a template can only be used according to the MAX_USE parameter, substi
 MAX_USAGE = 15
 START_MARK = "__LM_START__"
 END_MARK = "__LM_END__"
-# used to disambiguate between names in franchises that are in different locations, also prevents duplicates if chosen randomly.
-LANDMARK_AREA = "Hamra"
+SEED = 42  # same seed = same training file, so two training runs can be compared
+# None = landmarks from all of Lebanon (more varied names, the dev/test sets are not only Hamra).
+# Set an area name (e.g. "Hamra") to use only that area's landmarks.
+LANDMARK_AREA = None
+# The dev/test sets are Arabizi + English only, so names in Arabic script are left out.
+# Set to True once we add Arabic-script sentences.
+INCLUDE_ARABIC_SCRIPT = False
+ARABIC = re.compile(r"[\u0600-\u06ff]")
 templates = ["landmark", "restaurant", "direction", "area", "floor"]
 file_directory = Path(__file__).parent
 train_data_sentences_name = "ner_train_sentences.txt"
@@ -86,16 +94,27 @@ regular_landmarks = landmarks_df[
 restaurants_df = landmarks_df[landmarks_df["category"].str.contains("restaurant")]
 
 
-def get_all_landmarks_for_area(df: pd.DataFrame, landmark_area: str):
-    landmarks_in_area = []
+NAME_COLUMNS = ["name", "name_en", "name_ar", "alt_name", "brand"]
+
+
+def get_all_landmarks_for_area(df: pd.DataFrame, landmark_area: str | None):
+    """
+    Every distinct way of writing the landmarks (English, Arabic, alternative names, brand),
+    so the model also sees Arabic and local spellings, not only the English name.
+    """
+    names = set()
     for _, row in df.iterrows():
-        area = row["area"]
-        if area != landmark_area:
+        if landmark_area is not None and row["area"] != landmark_area:
             continue
-        name_en = row["name_en"]
-        name = row["name"]
-        landmarks_in_area.append(name_en or name)
-    return landmarks_in_area
+        for column in NAME_COLUMNS:
+            for name in str(row.get(column) or "").split(";"):  # OSM lists names as "a;b"
+                name = name.strip()
+                if len(name) < 3 or START_MARK in name:
+                    continue
+                if ARABIC.search(name) and not INCLUDE_ARABIC_SCRIPT:
+                    continue
+                names.add(name)
+    return sorted(names)  # sorted, so the seeded shuffle gives the same result every time
 
 
 def populate_template_dict(
@@ -115,6 +134,8 @@ def populate_template_dict(
 
 
 def pop_random_index(items: list):
+    if not items:  # every landmark already used once: start again with a fresh copy
+        items.extend(ALL_LANDMARKS)
     idx = random.randrange(len(items))
     items[idx], items[-1] = items[-1], items[idx]
     popped = items.pop()
@@ -124,6 +145,7 @@ def pop_random_index(items: list):
 landmarks_for_area = get_all_landmarks_for_area(regular_landmarks, LANDMARK_AREA)
 
 restaurants_in_area = get_all_landmarks_for_area(restaurants_df, LANDMARK_AREA)
+ALL_LANDMARKS = landmarks_for_area + restaurants_in_area
 template_usage_dict["landmark"] = landmarks_for_area
 template_usage_dict["restaurant"] = restaurants_in_area
 
@@ -220,45 +242,34 @@ def render_and_label(rendered_with_markers: str) -> tuple[list[str], list[str]]:
     return tokens, tags
 
 
-def stringify_list_to_row(_list: list):
-    last = len(_list) - 1
-    result = '"['
-    for ind, item in enumerate(_list):
-        result += f'""{item}""'
-        if ind != last:
-            result += ","
-    result += ']"'
-    return result
-
-
 def expand_templates():
-    ind = 0
+    random.seed(SEED)
     environment = build_lazy_env(template_usage_dict)
-    with (
-        open(train_data_path, "r") as f,
-        open(Path(file_directory, "ner_train_expanded.csv"), "w") as f1,
-    ):
-        f1.write("id, tokens, ner_tags\n")
+    rows = []
+    with open(train_data_path, encoding="utf-8") as f:
         for line in f:
-            if not line:
+            if not line.strip():
                 continue
             if "{{" not in line:
-                labeled = render_and_label(line)
-                f1.write(
-                    f"{ind},{stringify_list_to_row(labeled[0])},{stringify_list_to_row(labeled[1])}\n"
-                )
-                ind += 1
+                rows.append(render_and_label(line))
             # expands each template sentence to MAX_USAGE times
             else:
                 for _ in range(MAX_USAGE):
                     templ = environment.from_string(line)
                     ctx = templ.new_context()  # Pass NO arguments here!
                     rendered = "".join(templ.root_render_func(ctx))
-                    labeled = render_and_label(rendered)
-                    f1.write(
-                        f"{ind},{stringify_list_to_row(labeled[0])},{stringify_list_to_row(labeled[1])}\n"
-                    )
-                    ind += 1
+                    rows.append(render_and_label(rendered))
+
+    # csv + json escape quotes and commas inside tokens correctly (the old writer did not),
+    # and the header has no spaces, so pandas finds the "tokens" column
+    with open(Path(file_directory, "ner_train_expanded.csv"), "w", encoding="utf-8", newline="") as f1:
+        writer = csv.writer(f1)
+        writer.writerow(["id", "tokens", "ner_tags"])
+        for ind, (tokens, tags) in enumerate(rows):
+            if tokens:
+                writer.writerow([ind, json.dumps(tokens, ensure_ascii=False), json.dumps(tags)])
+    print(f"Wrote {len(rows)} sentences ({len(ALL_LANDMARKS)} landmark names to choose from)")
 
 
-expand_templates()
+if __name__ == "__main__":
+    expand_templates()

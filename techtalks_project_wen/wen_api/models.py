@@ -20,8 +20,10 @@ class Landmark(models.Model):
     brand = models.CharField(max_length=255, blank=True)     # e.g. "Spinneys", "Total"
     category = models.CharField(max_length=100, blank=True)  # e.g. "amenity=pharmacy"
     area = models.CharField(max_length=100, blank=True)      # e.g. "Hamra"
+    area_ar = models.CharField(max_length=100, blank=True)   # e.g. "الحمرا" (from the nearest Place)
     location = models.PointField(srid=4326)                  # lon/lat on the map (GPS)
     source = models.CharField(max_length=20, default="osm")  # where the row came from
+    osm_id = models.CharField(max_length=30, blank=True)     # e.g. "n123" (node) or "a456" (area)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -29,6 +31,25 @@ class Landmark(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.area})"
+
+
+class Place(models.Model):
+    """A city, town, village or neighbourhood from OSM (place=*). Gives each landmark its area."""
+
+    name = models.CharField(max_length=255)                  # main name from OSM
+    name_ar = models.CharField(max_length=255, blank=True)
+    name_en = models.CharField(max_length=255, blank=True)
+    kind = models.CharField(max_length=20)                   # city, town, village, suburb, neighbourhood...
+    location = models.PointField(srid=4326)
+    osm_id = models.CharField(max_length=30, blank=True)
+
+    def __str__(self):
+        return f"{self.name_en or self.name} ({self.kind})"
+
+    @property
+    def display_name(self):
+        """The name we show and store as a landmark's area: English if OSM has it."""
+        return self.name_en or self.name
 
 
 class LandmarkAlias(models.Model):

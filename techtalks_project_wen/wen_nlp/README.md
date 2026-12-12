@@ -26,9 +26,31 @@ If you still cannot do that, please run the following pip command as a fallback:
 - After you have ```ner_dev.csv```, ```ner_test.csv```, and ```ner_train_expanded.csv```, the model is ready to be fine tuned and the data is sufficient.
 
 
+## More landmark names for the train data
+
+`nlp_train_data.py` fills the templates with names from `landmarks.csv`. To use every landmark in Lebanon (PW-24) instead of the old 2,047:
+
+```
+python manage.py import_osm
+python manage.py export_landmarks      # rewrites wen_nlp/landmarks.csv
+python wen_nlp/nlp_train_data.py       # rewrites ner_train_expanded.csv
+```
+
+The generator now uses every Latin-script spelling of each landmark (name, English name, alt names, brand) from all areas, writes a proper CSV (`id,tokens,ner_tags`, quotes escaped) and is seeded, so the same input gives the same file. Arabic-script names are off (`INCLUDE_ARABIC_SCRIPT`) because dev/test have none yet.
+
 ## Running the Trainer
 
-In order to fine tune ```mdberta```, a helper script is supplied at ```nlp_train.py```.
+In order to fine tune ```mdberta```, a helper script is supplied at ```nlp_train.py```:
+
+```
+python nlp_train.py                                   # lr 3e-5, up to 10 epochs, early stopping
+python nlp_train.py --lr 5e-5 --output ./run-lr5e-5   # try another learning rate
+```
+
+- Scores are **entity-level** (`ner_metrics.py`): a landmark counts only when the whole name is found. `exact_match` = sentences where every landmark was found and nothing else.
+- The best epoch on dev is kept (early stopping after 3 epochs without gain), with a 10% learning-rate warmup.
+- After training, `errors_dev.csv` and `errors_test.csv` in the output folder list every sentence the model got wrong: use them to decide what data to add.
+- Test scores are saved to `best_model/test_metrics.json`.
 
 ## Calling from API
 

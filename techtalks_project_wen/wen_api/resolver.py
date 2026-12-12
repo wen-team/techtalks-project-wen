@@ -44,7 +44,7 @@ def _to_landmark(lm: orm.Landmark) -> t.Landmark:
         name_ar=lm.name_ar,
         category=CATEGORY.get(lm.category, "landmark"),
         area=lm.area,
-        area_ar=AREA_AR.get(lm.area, ""),
+        area_ar=lm.area_ar or AREA_AR.get(lm.area, ""),  # PW-24 fills area_ar from Place
         lat=lm.location.y,
         lng=lm.location.x,
     )

@@ -8,10 +8,10 @@ storage and resolution backends can change without touching templates or views.
                       gazetteer, address cards kept in a JSON file under
                       ``settings.WEN_MOCK_DATA_DIR``. The UI labels this mode clearly.
 ``WEN_RESOLVER_BACKEND`` / ``WEN_REPOSITORY_BACKEND`` override it per part ("mock" or "db").
-``WEN_NLP_BACKEND``: where landmark NER runs (see services/nlp_jobs.py):
+``WEN_NLP_BACKEND``: where landmark NER runs (see services/nlp.py and nlp_jobs.py):
     "mock" (default)  simulated model, no network.
-    "api"             the NLP API at ``WEN_NLP_API_URL`` (optional ``WEN_NLP_API_KEY``).
-``WEN_MOCK_NLP_DELAY``: seconds a mock NER job takes, to try the loading state.
+    "http"            the NLP service (wen_nlp/service.py) at ``WEN_NLP_URL``.
+``WEN_MOCK_NLP_DELAY``: seconds the mock NER takes, to try the loading state.
 """
 
 from functools import lru_cache
@@ -74,14 +74,17 @@ def nlp_backend_name() -> str:
 
 @lru_cache(maxsize=1)
 def get_ner_predictor() -> LandmarkNER:
-    """In-process mock NER, answered within the request. Only the "mock" backend has one:
-    the real model is only reached through background jobs (``get_ner_jobs``)."""
+    """Landmark NER with the same output as wen_nlp's LandmarkNERPredictor.predict()."""
     name = nlp_backend_name()
     if name == "mock":
         from .nlp import MockLandmarkNERPredictor
 
         return MockLandmarkNERPredictor(delay_seconds=getattr(settings, "WEN_MOCK_NLP_DELAY", 0))
-    raise ImproperlyConfigured(f"WEN_NLP_BACKEND={name!r} has no in-request predictor; use get_ner_jobs()")
+    if name == "http":
+        from .nlp import HttpLandmarkNERPredictor
+
+        return HttpLandmarkNERPredictor(settings.WEN_NLP_URL, timeout=settings.WEN_NLP_TIMEOUT)
+    raise ImproperlyConfigured(f"Unknown WEN_NLP_BACKEND: {name!r}")
 
 
 @lru_cache(maxsize=1)
@@ -92,15 +95,8 @@ def get_ner_jobs() -> NerJobBackend:
         from .nlp_jobs import MockNerJobs
 
         return MockNerJobs(delay_seconds=getattr(settings, "WEN_MOCK_NLP_DELAY", 0))
-    if name == "api":
-        from .nlp_jobs import HttpNerJobs
+    if name == "http":
+        from .nlp_jobs import PredictorJobs
 
-        url = getattr(settings, "WEN_NLP_API_URL", "")
-        if not url:
-            raise ImproperlyConfigured("WEN_NLP_BACKEND=api needs WEN_NLP_API_URL")
-        return HttpNerJobs(
-            url,
-            timeout=getattr(settings, "WEN_NLP_API_TIMEOUT", 5.0),
-            api_key=getattr(settings, "WEN_NLP_API_KEY", ""),
-        )
+        return PredictorJobs(get_ner_predictor())
     raise ImproperlyConfigured(f"Unknown WEN_NLP_BACKEND: {name!r}")

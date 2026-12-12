@@ -3,6 +3,11 @@ import re
 import torch
 from transformers import AutoModelForTokenClassification, AutoTokenizer
 
+try:  # imported as wen_nlp.ner_inference (Django) or run next to ner_align.py (Colab)
+    from .ner_align import label_positions
+except ImportError:
+    from ner_align import label_positions
+
 
 def tokenize(text: str) -> list[str]:
     # Keeps Arabizi digits/letters together while separating punctuation like ? ! , .
@@ -39,16 +44,12 @@ class LandmarkNERPredictor:
             logits = self.model(**inputs).logits  # (1, seq_len, num_labels)
             pred_ids = torch.argmax(logits, dim=-1)[0].cpu().tolist()
 
-        # Assign one tag per original word (first subword wins)
+        # One tag per original word, read from the piece training put the label on
+        # (the first real piece, never a bare "▁"; see ner_align.py)
         word_tags: list[str] = ["O"] * len(words)
-        seen_words: set[int] = set()
-
-        for subword_idx, word_idx in enumerate(word_ids):
-            if word_idx is None or word_idx in seen_words:
-                continue
-            seen_words.add(word_idx)
-            label = self.model.config.id2label[pred_ids[subword_idx]]
-            word_tags[word_idx] = label
+        positions = label_positions(encoding.tokens(batch_index=0), word_ids)
+        for word_idx, piece_idx in positions.items():
+            word_tags[word_idx] = self.model.config.id2label[pred_ids[piece_idx]]
 
         landmarks = self._extract_spans(words, word_tags)
         return {

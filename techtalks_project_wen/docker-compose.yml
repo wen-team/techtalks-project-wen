@@ -7,11 +7,11 @@ services:
       - .:/usr/src/app/
     ports:
       - 8000:8000
-    
     env_file:
       - ./.env.dev
     depends_on:
       - db
+
   db:
     image: postgis/postgis:${POSTGRES_MAJOR_VERSION}-master
     restart: unless-stopped
@@ -23,7 +23,20 @@ services:
       - POSTGRES_USER=${SQL_USER}
       - POSTGRES_PASSWORD=${SQL_PASSWORD}
       - POSTGRES_DB=${SQL_DATABASE}
-  
+
+  nlp:
+    profiles: ["nlp"]   # starts only when asked, so normal runs and CI never build the heavy image
+    build:
+      context: .
+      dockerfile: wen_nlp/Dockerfile
+    volumes:
+      - ./models/landmark-ner:/models/landmark-ner:ro
+    environment:
+      - WEN_NER_MODEL_DIR=/models/landmark-ner
+    expose:
+      - "8001"   # reachable by the web container only; there is deliberately no "ports:" line
+    restart: unless-stopped
+
   pgadmin4:
     image: dpage/pgadmin4 # shouldn't need to pin version here
     restart: always
@@ -34,19 +47,19 @@ services:
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
     volumes:
       - pgadmin_data:/var/lib/pgadmin
-  
+
   redis:
-        image: redis:8-${DEBIAN_VERSION}
-        container_name: my-redis
-        ports:
-            - '6379:6379'
-        volumes:
-            - redis_data:/data
-        environment:
-            - REDIS_ARGS=--requirepass ${REDIS_PASSWORD} --appendonly yes
-        restart: unless-stopped
-    
+    image: redis:8-${DEBIAN_VERSION}
+    container_name: my-redis
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    environment:
+      - REDIS_ARGS=--requirepass ${REDIS_PASSWORD} --appendonly yes
+    restart: unless-stopped
+
 volumes:
-    postgres_data:
-    pgadmin_data:
-    redis_data:
+  postgres_data:
+  pgadmin_data:
+  redis_data:
