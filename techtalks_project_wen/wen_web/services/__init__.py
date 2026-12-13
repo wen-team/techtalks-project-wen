@@ -77,4 +77,8 @@ def get_ner_predictor() -> LandmarkNER:
         from .nlp import MockLandmarkNERPredictor
 
         return MockLandmarkNERPredictor(delay_seconds=getattr(settings, "WEN_MOCK_NLP_DELAY", 0))
+    if name == "http":
+        from .nlp import HttpLandmarkNERPredictor
+
+        return HttpLandmarkNERPredictor(settings.WEN_NLP_URL, timeout=settings.WEN_NLP_TIMEOUT)
     raise ImproperlyConfigured(f"Unknown WEN_NLP_BACKEND: {name!r}")
