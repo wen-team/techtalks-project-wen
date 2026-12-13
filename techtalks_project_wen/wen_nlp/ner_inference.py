@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 import torch
 from transformers import AutoModelForTokenClassification, AutoTokenizer
@@ -15,13 +16,19 @@ def tokenize(text: str) -> list[str]:
 
 
 class LandmarkNERPredictor:
-    def __init__(self, model_dir: str, device: str | None = None):
+    def __init__(self, base_dir: str, device: str | None = None):
         if device is None:
             device = "cuda" if torch.cuda.is_available() else "cpu"
         self.device = torch.device(device)
 
-        self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
-        self.model = AutoModelForTokenClassification.from_pretrained(model_dir)
+        model_dir = Path(base_dir, "best_model")
+        tokenizer_dir = Path(base_dir, "tokenizer")
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            tokenizer_dir, local_files_only=True
+        )
+        self.model = AutoModelForTokenClassification.from_pretrained(
+            model_dir, local_files_only=True
+        )
         self.model.to(self.device)
         self.model.eval()
 

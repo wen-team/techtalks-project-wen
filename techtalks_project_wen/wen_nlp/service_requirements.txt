@@ -1,9 +1,7 @@
-# Libraries for the NLP service image (wen_nlp/Dockerfile). torch is installed separately (CPU build).
-# TODO: pin every line to the exact version the model was trained with (ask the NLP owner for
-# `pip freeze | findstr "torch transformers sentencepiece protobuf"`), because the tokenizer
-# behaves differently between versions.
-transformers
-sentencepiece
-protobuf
-fastapi
-uvicorn
+fastapi==0.168.0
+protobuf==7.36.2
+sentencepiece==0.2.1
+torch==2.15.0
+torchvision==0.29.2
+transformers==5.25.0
+uvicorn==0.56.0

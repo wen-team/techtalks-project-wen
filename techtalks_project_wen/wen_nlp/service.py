@@ -12,13 +12,16 @@ This service has no login. Never publish its port: only the backend should reach
 import os
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 from .ner_inference import LandmarkNERPredictor
 
-MODEL_DIR = os.environ.get("WEN_NER_MODEL_DIR", "/models/landmark-ner")
+SCRIPT_PATH = Path(__file__).parent
+MODEL_DEFAULT_DIR = Path(SCRIPT_PATH, "models/landmark-ner")
+MODELS_DIR = os.environ.get("WEN_NER_MODEL_DIR", str(MODEL_DEFAULT_DIR))
 MAX_CHARS = 1000  # same limit as the backend's description field
 
 
@@ -28,8 +31,10 @@ class PredictRequest(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.predictor = LandmarkNERPredictor(MODEL_DIR)
-    app.state.lock = threading.Lock()  # one prediction at a time: simple and safe on a small machine
+    app.state.predictor = LandmarkNERPredictor(MODELS_DIR)
+    app.state.lock = (
+        threading.Lock()
+    )  # one prediction at a time: simple and safe on a small machine
     yield
 
 
