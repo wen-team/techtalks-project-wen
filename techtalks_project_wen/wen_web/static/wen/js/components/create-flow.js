@@ -18,7 +18,8 @@ export function createFlow(initialStep = 1) {
     pin: initial.pin && initial.pin.lat ? initial.pin : null,
     resolving: false,
     resolveError: "",   // "", "timeout", "network", "server"
-    elapsed: 0,         // seconds since the request started, drives the loading stages
+    jobStatus: "",      // the NER job's real state while resolving: "", "queued", "running"
+    elapsed: 0,         // seconds since the request started
     submitting: false,
     error: "",
     mapFailed: false,
@@ -39,8 +40,8 @@ export function createFlow(initialStep = 1) {
     get mapHint() { return this.candidates.length ? this.mapHints[0] : this.mapHints[1]; },
     get primary() { return (this.resolution && this.resolution.primary_landmark) || null; },
     get alsoMentioned() { return otherLandmarks(this.resolution); },
-    // 0: reading the text, 1: picking the primary landmark, 2: placing it on the map
-    get stage() { return this.elapsed < 1.2 ? 0 : this.elapsed < 2.6 ? 1 : 2; },
+    // Follows the server's job: 0 waiting for the model, 1 the model is reading the text.
+    get stage() { return this.jobStatus === "running" ? 1 : 0; },
     get slow() { return this.elapsed >= 6; },
     get errorText() {
       if (this.resolveError === "timeout") return t.resolveTimeout;
@@ -76,12 +77,16 @@ export function createFlow(initialStep = 1) {
       this.landmarkId = "";
       this.pin = null;
       this.elapsed = 0;
+      this.jobStatus = "";
       this.step = 2;
       const started = performance.now();
       const ticker = setInterval(() => { this.elapsed = (performance.now() - started) / 1000; }, 200);
       this.controller = new AbortController();
       try {
-        this.resolution = await resolveDescription(text, { signal: this.controller.signal });
+        this.resolution = await resolveDescription(text, {
+          signal: this.controller.signal,
+          onStatus: (status) => { this.jobStatus = status; },
+        });
         const primaryId = this.primary && this.primary.landmark_id;
         const chosen = this.candidates.find((c) => c.landmark.id === primaryId) || this.candidates[0];
         if (chosen) this.select(chosen);

@@ -48,6 +48,8 @@ def wen(request):
             "tiles": getattr(settings, "WEN_MAP_TILES", {}),
             "icons": static("wen/img/icons.svg"),
             "resolveUrl": reverse("web:resolve_api"),
+            "resolveJobUrl": reverse("web:resolve_job_start"),
+            "resolveJobStatusUrl": reverse("web:resolve_job_status"),
             "simulated": services.is_simulated(),
             "t": _js_strings(),
         },

@@ -166,13 +166,14 @@ WEN_MEDIA_DIR = BASE_DIR / 'media' / 'wen_cards'
 # "db" = PostgreSQL address store (wen_api.repository). Falls back to WEN_SERVICE_BACKEND.
 WEN_REPOSITORY_BACKEND = os.environ.get('WEN_REPOSITORY_BACKEND', WEN_SERVICE_BACKEND)
 WEN_RESOLVER_BACKEND = os.environ.get('WEN_RESOLVER_BACKEND', WEN_SERVICE_BACKEND)
-# Landmark NER (wen_nlp). "mock" returns the model's output shape until its API exists.
+# Landmark NER (wen_nlp). The browser asks for it as a background job (wen_web/services/nlp_jobs.py).
+# "mock" = simulated model, no network. "http" = the NLP service (wen_nlp/service.py) at WEN_NLP_URL.
 WEN_NLP_BACKEND = os.environ.get('WEN_NLP_BACKEND', 'mock')
-# Seconds the mock NER waits per request, e.g. 3, to try the loading state. 0 in normal use.
+# Seconds the mock NER takes, e.g. 3, to try the loading state. 0 in normal use.
+WEN_MOCK_NLP_DELAY = float(os.environ.get('WEN_MOCK_NLP_DELAY', '0') or 0)
 # Where the NLP service lives when WEN_NLP_BACKEND=http, and how long to wait for it (seconds).
 WEN_NLP_URL = os.environ.get('WEN_NLP_URL', 'http://nlp:8001/predict')
 WEN_NLP_TIMEOUT = float(os.environ.get('WEN_NLP_TIMEOUT', '3') or 3)
-WEN_MOCK_NLP_DELAY = float(os.environ.get('WEN_MOCK_NLP_DELAY', '0') or 0)
 # `manage.py test` must not depend on a developer's .env.dev: always start from the mock
 # backends. Tests that need the database or the NLP service say so with @override_settings.
 if sys.argv[1:2] == ['test']:

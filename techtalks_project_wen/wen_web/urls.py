@@ -9,6 +9,8 @@ urlpatterns = [
     # Public
     path("", public.landing, name="landing"),
     path("ui-api/resolve/", public.resolve_api, name="resolve_api"),
+    path("ui-api/resolve/jobs/", public.resolve_job_start, name="resolve_job_start"),
+    path("ui-api/resolve/jobs/status/", public.resolve_job_status, name="resolve_job_status"),
 
     # Accounts
     path("accounts/login/", auth.LoginView.as_view(), name="login"),

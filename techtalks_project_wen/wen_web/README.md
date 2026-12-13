@@ -43,7 +43,7 @@ Run `manage.py test` with no label. With the `wen_web` label, Django imports the
 | --- | --- |
 | Accounts: register, log in, log out, password reset | Real (`django.contrib.auth`, stored in PostgreSQL) |
 | Pages, forms, validation, share links, expiry, driver flow | Real logic, implemented in this app |
-| Landmark NER (finding landmark names in the text) | **Simulated**: `services/nlp.py`, same output as the NLP model |
+| Landmark NER (finding landmark names in the text) | **Simulated** by default (`services/nlp.py`, same output as the NLP model). Set `WEN_NLP_BACKEND=http` to use the NLP service |
 | Landmark resolution | **Simulated**: `services/mock_resolver.py` over ~20 hand-made landmarks (`services/gazetteer.py`) |
 | Address storage | **Simulated**: one JSON file plus uploads in `media/wen_dev/` (git-ignored) |
 
@@ -76,9 +76,9 @@ Backend pieces the UI is ready for:
 
 ## Landmark NER (NLP) and the primary landmark
 
-The NLP lane's model (`wen_nlp/ner_inference.py` on the `nlp` branch) returns a dictionary from
-`LandmarkNERPredictor.predict(text)`. Until it has an API (next sprint), `services/nlp.py` has
-`MockLandmarkNERPredictor`, which returns **exactly the same dictionary**:
+The NLP lane's model (`wen_nlp/ner_inference.py`) returns a dictionary from
+`LandmarkNERPredictor.predict(text)`. `services/nlp.py` has `MockLandmarkNERPredictor`, which returns
+**exactly the same dictionary**, so everything below works before the model is served:
 
 ```python
 {
@@ -92,23 +92,65 @@ The NLP lane's model (`wen_nlp/ner_inference.py` on the `nlp` branch) returns a 
 }
 ```
 
-`POST /ui-api/resolve/` now returns the resolver's candidates plus:
+A resolve result is the resolver's candidates plus:
 
 - `nlp`: the prediction above, unchanged (and `"simulated": true` while it is the mock);
+- `nlp_error`: `null`, or `"unavailable"` when the NLP service was down, too slow or sent nonsense.
+  `nlp` is then empty (no tokens), and the page says "Landmark detection isn't available right now";
+  the person still gets the resolver's map matches and can carry on;
 - `primary_landmark`: the first landmark in the text that the resolver can place on the map
   (or the first landmark mentioned, with `"landmark_id": null`), with its character offsets.
   Its candidate is listed first. See `primary_landmark()` in `services/nlp.py`.
 
-To plug in the real model: write a class with the same `predict(text)` method (for example one that
-calls the NLP API) and return it from `get_ner_predictor()` in `services/__init__.py` for a new
-`WEN_NLP_BACKEND` value.
+### The NLP service
+
+The real model runs in its own container (`wen_nlp/service.py`, the `nlp` service in
+`docker-compose.yml`, started with `--profile nlp`). It loads the model once and answers one call:
+
+```
+POST http://nlp:8001/predict   {"text": "ba3d Mar Elias church"}  ->  LandmarkNERPredictor.predict() output
+```
+
+`HttpLandmarkNERPredictor` (`services/nlp.py`) calls it. It never raises: if the service is down, slower
+than `WEN_NLP_TIMEOUT` or sends something unusable, it answers "no landmarks" and stops asking for 30 s.
+
+### Background jobs (how the browser gets the result)
+
+The model can take seconds per description, so the request that starts the work never waits on it
+(`services/nlp_jobs.py`, `views/public.py`):
+
+```
+POST /ui-api/resolve/jobs/          {"text": "..."}    -> 202 {"status": "queued" | "running", "job": "<token>", "poll_after_ms": 400}
+POST /ui-api/resolve/jobs/status/   {"job": "<token>"} -> 202 {"status": "queued" | "running"}
+                                                        -> 200 {"status": "done", "result": {...resolve result...}}
+```
+
+- With the NLP service, starting a job returns at once with `"running"`, and the first poll makes the
+  `/predict` call. The mock simulates `"queued"` then `"running"` for `WEN_MOCK_NLP_DELAY` seconds.
+- `job` is signed by Django and carries the text and the start time, so the server keeps no job state
+  and any gunicorn worker can answer. It is only valid for 10 minutes. Polling is a POST so the
+  description never ends up in URLs or access logs.
+- `static/wen/js/core/api.js` (`resolveDescription`) starts the job and polls it, waiting a little
+  longer each time (up to 2 s), tolerating two dropped polls, and giving up after 60 s.
+- `POST /ui-api/resolve/` still answers in one request, for API clients and tests.
+
+Settings (environment variables, see `wen_project/settings.py`):
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `WEN_NLP_BACKEND` | `mock` | `mock`: simulated model, no network. `http`: the NLP service |
+| `WEN_NLP_URL` | `http://nlp:8001/predict` | The NLP service's `/predict` address |
+| `WEN_NLP_TIMEOUT` | `3` | Seconds to wait for the NLP service before showing map matches only |
+| `WEN_MOCK_NLP_DELAY` | `0` | Seconds the mock takes, to try the loading state |
 
 ### Loading state
 
-The model can take several seconds, so the request never blocks the page:
+The request never blocks the page:
 
-- Step 2 opens straight away with "Reading your directions", three progress stages and skeletons.
-  The person can **cancel** (back to step 1, text kept). After 30 s it times out with **Try again**.
+- Step 2 opens straight away with "Reading your directions" and skeletons. Its two steps follow the
+  job's real status: "Waiting for the language model" (queued), then "Finding the landmarks in your
+  text" (running; with the NLP service the job starts as running). After 6 s a "still working" hint shows the seconds.
+- The person can **cancel** (back to step 1, text kept). After 60 s it times out with **Try again**.
 - The landing-page demo, link buttons, the driver's landmark check and live search all show a busy state
   and cannot be sent twice. Saving a card shows a full-screen "Saving your address card" overlay.
 
