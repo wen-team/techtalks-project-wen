@@ -127,6 +127,16 @@ class ResolveMentionTests(TestCase):
         self.assertEqual(candidates[0].landmark.id, str(near.id))
         self.assertIn(str(far.id), [c.landmark.id for c in candidates])
 
+    def test_a_category_word_before_the_mention_counts(self):
+        for _ in range(2):  # a camp both before and after the church, so row order can't decide
+            make_landmark("Mar Elias Camp", "مخيم مار الياس", "Mar Elias", 33.8740, 35.4930,
+                          ["Mar Elias Camp", "mar elias"], category="landuse=residential")
+            make_landmark("Mar Elias Church", "كنيسة مار الياس", "Mar Elias", 33.8745, 35.4925,
+                          ["Mar Elias Church", "mar elias"])
+        candidates = self.resolver.resolve_mention("mar elias", "ba3d kanisit mar elias, tene share3")
+        # the same name twice within 150 m is shown once
+        self.assertEqual([c.landmark.name for c in candidates], ["Mar Elias Church", "Mar Elias Camp"])
+
     def test_unknown_mention(self):
         self.assertEqual(self.resolver.resolve_mention("beit sitte", "wara beit sitte"), [])
 

@@ -37,13 +37,17 @@ SYNONYMS = {"saint": "mar", "st": "mar", "sainte": "mar", "san": "mar", "مار"
 
 # Words in the mention that tell us the kind of place (Arabizi, English, Arabic)
 CATEGORY_WORDS = {
+    # with the "-it/-et" forms people write before a name: "kanisit mar elias", "jem3et el amin"
     "amenity=place_of_worship": ["church", "kanise", "kniseh", "kenise", "kanisa", "كنيسة", "كنيسه",
-                                 "mosque", "jame3", "masjed", "جامع", "مسجد"],
-    "amenity=pharmacy": ["pharmacy", "saydaliye", "saydaliyye", "saydalieh", "صيدلية", "صيدليه"],
+                                 "kanisit", "kniset", "kaniset", "kenisit",
+                                 "mosque", "jame3", "jem3", "jem3et", "jami3", "masjed", "masjid",
+                                 "جامع", "مسجد"],
+    "amenity=pharmacy": ["pharmacy", "saydaliye", "saydaliyye", "saydalieh", "saydaliyet", "saydaliyyet",
+                         "صيدلية", "صيدليه"],
     "amenity=fuel": ["station", "mahatta", "m7atta", "benzine", "محطة", "محطه"],
     "amenity=bank": ["bank", "بنك"],
     "amenity=school": ["school", "madrase", "madrasa", "مدرسة", "مدرسه"],
-    "amenity=hospital": ["hospital", "mostachfa", "mustashfa", "مستشفى"],
+    "amenity=hospital": ["hospital", "mostachfa", "mustashfa", "mestashfa", "mostashfa", "مستشفى"],
     "shop=supermarket": ["supermarket", "market", "سوبرماركت"],
     "shop=bakery": ["bakery", "forn", "فرن"],
 }
@@ -174,6 +178,9 @@ def parse_mention(mention):
     area, area_positions = find_area(words)
     hint_words = set().union(*CATEGORY_WORDS.values(), STOP_WORDS)
     stripped = [w for i, w in enumerate(words) if w not in hint_words and i not in area_positions]
+    if area and not stripped:  # nothing left but the area: it is the name ("kanisit mar elias")
+        stripped = [w for w in words if w not in hint_words]
+        area = None
     return " ".join(words), " ".join(stripped), categories, area
 
 

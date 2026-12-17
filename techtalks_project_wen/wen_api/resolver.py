@@ -23,9 +23,17 @@ from wen_web.services.mock_resolver import (
 )
 
 from . import models as orm
-from .ranking import area_center, find_area, normalize, parse_mention, rank_landmarks
+from .ranking import (
+    CATEGORY_WORDS,
+    area_center,
+    find_area,
+    normalize,
+    parse_mention,
+    rank_landmarks,
+)
 
 MAX_CANDIDATES = 3
+SAME_PLACE_M = 150  # same name closer than this = one place
 CACHE_SECONDS = 300  # the index is rebuilt from the database at most every 5 minutes
 
 AREA_AR = {"Hamra": "الحمرا", "Jdeideh": "الجديدة", "Jounieh": "جونية"}
@@ -37,6 +45,19 @@ CATEGORY = {
     "amenity=college": "university",
     "shop=mall": "mall",
 }
+
+
+CATEGORY_HINTS = set().union(*CATEGORY_WORDS.values())
+
+
+def _with_category_before(mention: str, text: str) -> str:
+    """Add a category word written just before the mention: the NER finds "mar elias" in
+    "ba3d kanisit mar elias", and "kanisit" tells us it is a church, not the neighbourhood."""
+    at = text.lower().find(mention.lower())
+    if at <= 0:
+        return mention
+    hints = [w for w in normalize(text[:at]).split()[-2:] if w in CATEGORY_HINTS]
+    return " ".join([*hints, mention])
 
 
 def _quality(score: float) -> str:
@@ -156,18 +177,21 @@ class DbLandmarkResolver(LandmarkResolver):
         (ABC is in "Mar Mitr", inside Achrafieh), so without ``near`` the centre of the written
         area also counts as a place to be close to.
         """
-        _full, stripped, _categories, area = parse_mention(mention)
-        if (area is None or not stripped) and text:
-            # no area in the mention, or the whole mention is an area name ("mar elias" is
-            # also a neighbourhood): use the area written elsewhere in the text, if any
-            area = find_area(normalize(text).split())[0] or area
+        query = _with_category_before(mention, text) if text else mention
+        area = parse_mention(query)[3]
+        if area is None and text:  # (a mention that is only an area name, "mar elias", has none)
+            area = find_area(normalize(text).split())[0]
         point = Point(near[1], near[0], srid=4326) if near else area_center(area)
-        return [
-            t.Candidate(
-                landmark=_to_landmark(c.landmark),
-                score=c.score,
-                quality=_quality(c.score),
-                matched_text=mention,
-            )
-            for c in rank_landmarks(mention, area=area, near=point)
-        ]
+        candidates = []
+        for c in rank_landmarks(query, area=area, near=point, limit=MAX_CANDIDATES * 2):
+            landmark = _to_landmark(c.landmark)
+            if any(
+                k.landmark.name == landmark.name
+                and _distance_m(k.landmark.lat, k.landmark.lng, landmark.lat, landmark.lng) < SAME_PLACE_M
+                for k in candidates
+            ):
+                continue  # OSM has it twice (e.g. the hospital and its building): show it once
+            # quality says how well the NAME matched; the score also weighs area and distance
+            candidates.append(t.Candidate(landmark=landmark, score=c.score,
+                                          quality=_quality(c.features["name"]), matched_text=mention))
+        return candidates[:MAX_CANDIDATES]
