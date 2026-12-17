@@ -11,7 +11,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from typing import BinaryIO
 
-from .types import AddressCard, Landmark, OwnerStats, Resolution
+from .types import AddressCard, Candidate, Landmark, OwnerStats, Resolution
 
 
 class LandmarkResolver(ABC):
@@ -24,6 +24,13 @@ class LandmarkResolver(ABC):
 
     @abstractmethod
     def get_landmark(self, landmark_id: str) -> Landmark | None: ...
+
+    def resolve_mention(self, mention: str, text: str = "", near: tuple[float, float] | None = None) -> list[Candidate]:
+        """Candidates for one landmark name the NER found in ``text`` (e.g. "kanise mar charbel").
+
+        Default: the free-text matcher on the mention alone.
+        """
+        return self.resolve(mention, near).candidates
 
 
 class AddressRepository(ABC):

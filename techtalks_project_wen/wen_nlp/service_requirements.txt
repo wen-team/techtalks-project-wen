@@ -1,7 +1,6 @@
+# The service runs the ONNX model (onnx_export.py): no torch, no transformers.
 fastapi==0.168.0
-protobuf==7.36.2
-sentencepiece==0.2.1
-torch==2.15.0
-torchvision==0.29.2
-transformers==5.25.0
+numpy==2.5.3
+onnxruntime==1.32.0
+tokenizers==0.23.3
 uvicorn==0.56.0

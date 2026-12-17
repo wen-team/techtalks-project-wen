@@ -1,5 +1,6 @@
 import shutil
 import tempfile
+from unittest import mock
 
 # Import the module, not the class: otherwise Django would also run FlowTests from here.
 import wen_web.tests as web_tests
@@ -89,3 +90,78 @@ class DbResolverTests(TestCase):
         result = self.resolver.resolve("next to Spinneys", near=(33.8995, 35.4801))
         self.assertEqual(result.candidates[0].landmark.id, str(close.id))
         self.assertEqual({c.landmark.id for c in result.candidates}, {str(far.id), str(close.id)})
+
+class ResolveMentionTests(TestCase):
+    """The NER found a landmark name: rank it with name, category, area and distance (rank_landmarks)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        aliases = ["Saint Charbel Church", "كنيسة مار شربل", "kenise mar charbel"]
+        cls.hamra = make_landmark("Saint Charbel Church", "كنيسة مار شربل", "Hamra", 33.8960, 35.4820, aliases)
+        cls.jdeideh = make_landmark("Saint Charbel Church", "كنيسة مار شربل", "Jdeideh", 33.8921, 35.5606, aliases)
+
+    def setUp(self):
+        self.resolver = DbLandmarkResolver()
+
+    def test_the_area_can_be_anywhere_in_the_text(self):
+        for area, expected in (("Jdeideh", self.jdeideh), ("Hamra", self.hamra)):
+            with self.subTest(area=area):
+                text = f"ba3d kenise mar charbel, tene share3 3al yamin, b {area}"
+                candidates = self.resolver.resolve_mention("kenise mar charbel", text)
+                self.assertEqual(candidates[0].landmark.id, str(expected.id))
+                self.assertEqual(candidates[0].matched_text, "kenise mar charbel")
+                self.assertEqual(candidates[0].quality, "strong")
+
+    def test_near_picks_the_closest_branch(self):
+        candidates = self.resolver.resolve_mention("kenise mar charbel", near=(33.8962, 35.4822))
+        self.assertEqual(candidates[0].landmark.id, str(self.hamra.id))
+
+    def test_unknown_mention(self):
+        self.assertEqual(self.resolver.resolve_mention("beit sitte", "wara beit sitte"), [])
+
+
+@override_settings(WEN_RESOLVER_BACKEND="db", WEN_NLP_BACKEND="mock")
+class NerSpanLookupTests(TestCase):
+    """resolve_payload: a landmark the NER found but the full-text matcher missed is looked up on its own."""
+
+    TEXT = "ba3d kenise mar charbel b Jdeideh"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.church = make_landmark(
+            "Saint Charbel Church", "كنيسة مار شربل", "Jdeideh", 33.8921, 35.5606,
+            ["Saint Charbel Church", "kenise mar charbel"],
+        )
+
+    def setUp(self):
+        from wen_web.services import get_resolver
+
+        get_resolver.cache_clear()
+        self.addCleanup(get_resolver.cache_clear)
+
+    def outcome(self):
+        from wen_web.views.public import NlpOutcome
+
+        tokens = self.TEXT.split()
+        tags = ["O", "B-LANDMARK", "I-LANDMARK", "I-LANDMARK", "O", "O"]
+        landmarks = [{"text": "kenise mar charbel", "start_token": 1, "end_token": 4}]
+        return NlpOutcome({"text": self.TEXT, "tokens": tokens, "tags": tags, "landmarks": landmarks})
+
+    def test_the_ner_span_is_placed_when_the_full_text_match_misses(self):
+        from wen_web.services.types import Resolution
+        from wen_web.views.public import resolve_payload
+
+        missed = Resolution(text=self.TEXT, language="arabizi", candidates=[], hints={}, simulated=False)
+        with mock.patch.object(DbLandmarkResolver, "resolve", return_value=missed):
+            payload = resolve_payload(self.TEXT, self.outcome())
+        self.assertEqual(payload["primary_landmark"]["landmark_id"], str(self.church.id))
+        self.assertEqual(payload["primary_landmark"]["text"], "kenise mar charbel")
+        self.assertEqual([c["landmark"]["id"] for c in payload["candidates"]], [str(self.church.id)])
+
+    def test_no_extra_lookup_when_the_full_text_match_already_placed_it(self):
+        from wen_web.views.public import resolve_payload
+
+        with mock.patch.object(DbLandmarkResolver, "resolve_mention") as lookup:
+            payload = resolve_payload(self.TEXT, self.outcome())
+        lookup.assert_not_called()
+        self.assertEqual(payload["primary_landmark"]["landmark_id"], str(self.church.id))

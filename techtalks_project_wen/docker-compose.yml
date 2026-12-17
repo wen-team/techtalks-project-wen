@@ -29,6 +29,8 @@ services:
     build:
       context: .
       dockerfile: wen_nlp/Dockerfile
+    environment:
+      WEN_NER_MODEL_DIR: /models/landmark-ner # model_int8.onnx + tokenizer.json + labels.json
     volumes:
       - ./models/landmark-ner:/models/landmark-ner:ro
     expose:

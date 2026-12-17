@@ -24,11 +24,12 @@ import re
 import time
 import urllib.request
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from typing import TypedDict
 from urllib.parse import urlparse
 
 from .mock_resolver import MockLandmarkResolver
-from .types import Resolution
+from .types import Candidate, Resolution
 
 log = logging.getLogger(__name__)
 
@@ -250,12 +251,18 @@ def token_char_ranges(text: str, tokens: list[str]) -> list[tuple[int, int]]:
     return ranges
 
 
-def primary_landmark(prediction: NerPrediction, resolution: Resolution) -> dict | None:
+def primary_landmark(
+    prediction: NerPrediction,
+    resolution: Resolution,
+    find: Callable[[str], Candidate | None] | None = None,
+) -> dict | None:
     """Pick the landmark the driver should navigate to.
 
     Rule: the first landmark in the text that the resolver could place on the map
     (Lebanese directions start from the main landmark: "ba3d el kenise, tene share3...").
-    If none of them is on the map, the first landmark mentioned, with no map match.
+    If none of them is on the map and ``find`` is given, each NER span is looked up on its
+    own (``find(span_text)``, e.g. the resolver's resolve_mention); the first one found wins.
+    Otherwise the first landmark mentioned, with no map match.
     Returns the span plus character offsets and the matching candidate id, or None.
     """
     spans = prediction.get("landmarks") or []
@@ -279,4 +286,9 @@ def primary_landmark(prediction: NerPrediction, resolution: Resolution) -> dict 
         for c_start, c_end, landmark_id in located:
             if c_start < end and start < c_end:  # the two ranges overlap
                 return describe(span, landmark_id)
+    if find is not None:
+        for span in spans:
+            found = find(describe(span, None)["text"])
+            if found is not None:
+                return describe(span, found.landmark.id)
     return describe(spans[0], None)

@@ -101,14 +101,29 @@ def resolve_payload(text: str, nlp: NlpOutcome | None = None) -> dict:
     ``nlp`` is the NER output unchanged (same keys as wen_nlp's LandmarkNERPredictor).
     ``nlp_error`` is null, or "unavailable" when the NLP service could not help; the
     user still gets the resolver's map matches. ``primary_landmark`` is the landmark to
-    navigate to; its candidate is moved first. Without ``nlp``, NER runs here and now.
+    navigate to; its candidate is moved first. A NER landmark the resolver missed in the
+    full text is looked up on its own (``resolve_mention``: name, category, area and
+    distance) and added to the candidates. Without ``nlp``, NER runs here and now.
     """
     if nlp is None:
         predictor = get_ner_predictor()
         nlp = nlp_outcome(predictor.predict(text), predictor.simulated)
-    resolution = get_resolver().resolve(text)
+    resolver = get_resolver()
+    resolution = resolver.resolve(text)
+    found: list = []  # candidates the resolver found for a NER span it had missed in the full text
+
+    def find(mention: str):
+        candidates = resolver.resolve_mention(mention, text)
+        if candidates:
+            found.append(candidates[0])
+            return candidates[0]
+        return None
+
+    primary = primary_landmark(nlp.prediction, resolution, find) if nlp.prediction else None
+    if found:
+        known = {c.landmark.id for c in resolution.candidates}
+        resolution.candidates.extend(c for c in found if c.landmark.id not in known)
     payload = resolution.to_dict()
-    primary = primary_landmark(nlp.prediction, resolution) if nlp.prediction else None
     if primary and primary["landmark_id"]:
         payload["candidates"].sort(key=lambda c: c["landmark"]["id"] != primary["landmark_id"])
     payload["nlp"] = {**nlp.prediction, "simulated": nlp.simulated} if nlp.prediction else None

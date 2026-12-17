@@ -237,3 +237,4 @@ scratch.py
 ner_train*
 twitter_leb.csv
 techtalks_project_wen/wen_nlp/models/
+techtalks_project_wen/models/

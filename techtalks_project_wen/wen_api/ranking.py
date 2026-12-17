@@ -207,13 +207,14 @@ def rank_landmarks(mention, area=None, near=None, limit=3):
     Return the top `limit` Candidates for a mention.
 
     mention: text from the NLP, e.g. "kanise mar charbel"
-    area:    optional area we already know, e.g. "Jdeideh" (any spelling of a Place works)
+    area:    optional area we already know, e.g. "Jdeideh" (any spelling of a Place works),
+             or the set of spellings find_area() returns
     near:    optional Point (srid 4326) we expect to be close, e.g. the shop location
     """
     full, stripped, categories, area_in_text = parse_mention(mention)
-    if area:  # an area we were given: all its known spellings
+    if isinstance(area, str) and area:  # an area we were given: all its known spellings
         area = area_lookup().get(normalize(area)) or frozenset({normalize(area)})
-    else:
+    elif not area:  # (a set of spellings, from find_area, is used as it is)
         area = area_in_text
     best = name_scores(full, stripped)
     if not best:

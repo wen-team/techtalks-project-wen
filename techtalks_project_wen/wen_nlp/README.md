@@ -71,3 +71,11 @@ python onnx_export.py --model C:\wen-ner\v3\best_model --output C:\wen-ner\onnx
 It exports the model to ONNX, quantizes the embedding table to 8 bits (1.1 GB -> 536 MB, same F1; `--all-weights` gives 338 MB but test F1 0.904 -> 0.868), checks the ONNX file gives the same logits as PyTorch, and prints size, entity F1, exact match and speed for PyTorch vs int8 on dev and test. Ship the int8 model only if its F1 is as good.
 
 On the server, `OnnxLandmarkNERPredictor(folder)` (`ner_inference_onnx.py`) returns exactly what `LandmarkNERPredictor.predict()` returns, but needs only `onnxruntime`, `tokenizers` and `numpy` (no torch, no transformers), so the service image drops torch too. The folder needs `model_int8.onnx`, `tokenizer.json` and `labels.json`.
+
+## Running the real model in the app
+
+1. Put the ONNX model (the output of `onnx_export.py`: `model_int8.onnx`, `tokenizer.json`, `labels.json`) in `techtalks_project_wen/models/landmark-ner/` (git ignores it).
+2. In `.env.dev`: `WEN_SERVICE_BACKEND=db` and `WEN_NLP_BACKEND=http`.
+3. `docker compose --env-file .env.dev --profile nlp up -d --build`
+
+The `nlp` service loads the model once at start (`GET /health` answers when it is ready). Its image has only the ONNX runtime, no torch. For each description, the backend runs NER, matches the whole text against the landmarks, and looks up any landmark name the NER found but the full-text match missed with `rank_landmarks` (name, category, the area written anywhere in the text, distance): `DbLandmarkResolver.resolve_mention`.

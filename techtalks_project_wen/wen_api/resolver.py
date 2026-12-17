@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import time
 
+from django.contrib.gis.geos import Point
 from rapidfuzz import fuzz, process
 from wen_web.services import types as t
 from wen_web.services.base import LandmarkResolver
@@ -22,6 +23,7 @@ from wen_web.services.mock_resolver import (
 )
 
 from . import models as orm
+from .ranking import find_area, normalize, parse_mention, rank_landmarks
 
 MAX_CANDIDATES = 3
 CACHE_SECONDS = 300  # the index is rebuilt from the database at most every 5 minutes
@@ -35,6 +37,10 @@ CATEGORY = {
     "amenity=college": "university",
     "shop=mall": "mall",
 }
+
+
+def _quality(score: float) -> str:
+    return "strong" if score >= STRONG else "partial" if score >= PARTIAL else "weak"
 
 
 def _to_landmark(lm: orm.Landmark) -> t.Landmark:
@@ -129,7 +135,7 @@ class DbLandmarkResolver(LandmarkResolver):
             t.Candidate(
                 landmark=index.landmarks[landmark_id],
                 score=score,
-                quality="strong" if score >= STRONG else "partial" if score >= PARTIAL else "weak",
+                quality=_quality(score),
                 matched_text=text[start:end],
             )
             for landmark_id, (score, start, end, _size) in ranked
@@ -141,3 +147,23 @@ class DbLandmarkResolver(LandmarkResolver):
             hints=extract_hints(text),
             simulated=False,
         )
+
+    def resolve_mention(self, mention: str, text: str = "", near: tuple[float, float] | None = None) -> list[t.Candidate]:
+        """Rank landmarks for one name the NER found, with rank_landmarks (name, category, area, distance).
+
+        The area can be anywhere in the full text ("kenise mar charbel, 2ab3d el forn, b Jdeideh"),
+        so when the mention has none, the area written in ``text`` is used.
+        """
+        area = None
+        if text and parse_mention(mention)[3] is None:
+            area = find_area(normalize(text).split())[0]
+        point = Point(near[1], near[0], srid=4326) if near else None
+        return [
+            t.Candidate(
+                landmark=_to_landmark(c.landmark),
+                score=c.score,
+                quality=_quality(c.score),
+                matched_text=mention,
+            )
+            for c in rank_landmarks(mention, area=area, near=point)
+        ]
