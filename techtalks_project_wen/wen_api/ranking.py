@@ -133,6 +133,32 @@ def find_area(words):
     return (best[2], best[3]) if best else (None, set())
 
 
+KIND_RANK = {"city": 0, "town": 1, "suburb": 2, "quarter": 3, "village": 4, "neighbourhood": 5}
+
+
+def area_centers():
+    """normalized spelling of a place -> its location (the biggest place when names repeat)."""
+    def build():
+        centers = {}
+        places = sorted(Place.objects.only("name", "name_ar", "name_en", "kind", "location"),
+                        key=lambda p: KIND_RANK.get(p.kind, 9), reverse=True)
+        for p in places:  # bigger places last, so they win
+            for n in (p.name, p.name_ar, p.name_en):
+                if n:
+                    centers[normalize(n)] = p.location
+        return centers
+    return _cached("centers", Place, build)
+
+
+def area_center(spellings):
+    """Location of an area given all its spellings (from find_area), or None."""
+    centers = area_centers()
+    for spelling in sorted(spellings or ()):
+        if spelling in centers:
+            return centers[spelling]
+    return None
+
+
 @dataclass
 class Candidate:
     landmark: Landmark

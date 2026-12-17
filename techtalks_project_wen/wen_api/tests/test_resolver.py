@@ -116,6 +116,17 @@ class ResolveMentionTests(TestCase):
         candidates = self.resolver.resolve_mention("kenise mar charbel", near=(33.8962, 35.4822))
         self.assertEqual(candidates[0].landmark.id, str(self.hamra.id))
 
+    def test_the_area_centre_counts_when_landmarks_have_a_smaller_area(self):
+        from wen_api.models import Place
+
+        Place.objects.create(name="الأشرفية", name_en="Achrafieh", kind="suburb",
+                             location=Point(35.5200, 33.8880, srid=4326))
+        far = make_landmark("Spinneys", "سبينيس", "Maameltein", 34.0009, 35.6480, ["Spinneys"], "shop=supermarket")
+        near = make_landmark("Spinneys", "سبينيس", "Mar Mitr", 33.8848, 35.5186, ["Spinneys"], "shop=supermarket")
+        candidates = self.resolver.resolve_mention("Spinneys Achrafieh", "ana 7ad Spinneys Achrafieh")
+        self.assertEqual(candidates[0].landmark.id, str(near.id))
+        self.assertIn(str(far.id), [c.landmark.id for c in candidates])
+
     def test_unknown_mention(self):
         self.assertEqual(self.resolver.resolve_mention("beit sitte", "wara beit sitte"), [])
 
@@ -158,10 +169,16 @@ class NerSpanLookupTests(TestCase):
         self.assertEqual(payload["primary_landmark"]["text"], "kenise mar charbel")
         self.assertEqual([c["landmark"]["id"] for c in payload["candidates"]], [str(self.church.id)])
 
-    def test_no_extra_lookup_when_the_full_text_match_already_placed_it(self):
-        from wen_web.views.public import resolve_payload
+    def test_matches_outside_the_ner_landmarks_are_dropped(self):
+        from wen_web.views.public import NlpOutcome, resolve_payload
 
-        with mock.patch.object(DbLandmarkResolver, "resolve_mention") as lookup:
-            payload = resolve_payload(self.TEXT, self.outcome())
-        lookup.assert_not_called()
-        self.assertEqual(payload["primary_landmark"]["landmark_id"], str(self.church.id))
+        make_landmark("Cafe", "مقهى", "Bater", 33.6052, 35.6180, ["Cafe"], "amenity=cafe")
+        text = "jamb AUB main gate, ana bel cafe"
+        tokens = ["jamb", "AUB", "main", "gate", ",", "ana", "bel", "cafe"]
+        tags = ["O", "B-LANDMARK", "O", "O", "O", "O", "O", "O"]
+        nlp = NlpOutcome({"text": text, "tokens": tokens, "tags": tags,
+                          "landmarks": [{"text": "AUB", "start_token": 1, "end_token": 2}]})
+        payload = resolve_payload(text, nlp)
+        self.assertEqual(payload["candidates"], [])  # not the "cafe" in Bater
+        self.assertEqual(payload["primary_landmark"]["text"], "AUB")
+        self.assertIsNone(payload["primary_landmark"]["landmark_id"])

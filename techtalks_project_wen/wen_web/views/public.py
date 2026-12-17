@@ -1,6 +1,6 @@
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -8,10 +8,17 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
 from ..services import get_ner_jobs, get_ner_predictor, get_resolver, nlp_backend_name
-from ..services.nlp import NerPrediction, primary_landmark
+from ..services.nlp import (
+    NerPrediction,
+    candidate_ranges,
+    primary_landmark,
+    span_char_ranges,
+)
 from ..services.nlp_jobs import Job, read_job, sign_job
 from ..services.types import AddressCard, Pin
 from .common import map_payload
+
+MAX_CANDIDATES = 3  # same as the resolvers
 
 MAX_DESCRIPTION = 1000
 POLL_AFTER_MS = 400  # when the browser should ask about a new job for the first time
@@ -101,28 +108,41 @@ def resolve_payload(text: str, nlp: NlpOutcome | None = None) -> dict:
     ``nlp`` is the NER output unchanged (same keys as wen_nlp's LandmarkNERPredictor).
     ``nlp_error`` is null, or "unavailable" when the NLP service could not help; the
     user still gets the resolver's map matches. ``primary_landmark`` is the landmark to
-    navigate to; its candidate is moved first. A NER landmark the resolver missed in the
-    full text is looked up on its own (``resolve_mention``: name, category, area and
-    distance) and added to the candidates. Without ``nlp``, NER runs here and now.
+    navigate to; its candidate is moved first. Each NER landmark is looked up on its own
+    (``resolve_mention``: name, category, area and distance) before the full-text matches,
+    and when the NER found landmarks, full-text matches outside them are dropped.
+    Without ``nlp``, NER runs here and now.
     """
     if nlp is None:
         predictor = get_ner_predictor()
         nlp = nlp_outcome(predictor.predict(text), predictor.simulated)
     resolver = get_resolver()
     resolution = resolver.resolve(text)
-    found: list = []  # candidates the resolver found for a NER span it had missed in the full text
+    found: list = []  # resolve_mention's candidates for the NER span that became the primary landmark
 
     def find(mention: str):
         candidates = resolver.resolve_mention(mention, text)
         if candidates:
-            found.append(candidates[0])
+            found.extend(candidates)
             return candidates[0]
         return None
 
     primary = primary_landmark(nlp.prediction, resolution, find) if nlp.prediction else None
-    if found:
-        known = {c.landmark.id for c in resolution.candidates}
-        resolution.candidates.extend(c for c in found if c.landmark.id not in known)
+    if nlp.prediction and nlp.prediction.get("landmarks"):
+        # The NER saw landmarks: drop full-text matches outside them (a word like "cafe" in
+        # "ana bel cafe" is not where the driver goes), and add the per-landmark lookups first.
+        spans = span_char_ranges(nlp.prediction)
+        kept = {
+            landmark_id
+            for c_start, c_end, landmark_id in candidate_ranges(resolution)
+            if any(c_start < end and start < c_end for start, end in spans)
+        }
+        merged, seen = [], set()
+        for candidate in [*found, *(c for c in resolution.candidates if c.landmark.id in kept)]:
+            if candidate.landmark.id not in seen:
+                seen.add(candidate.landmark.id)
+                merged.append(candidate)
+        resolution = replace(resolution, candidates=merged[:MAX_CANDIDATES])
     payload = resolution.to_dict()
     if primary and primary["landmark_id"]:
         payload["candidates"].sort(key=lambda c: c["landmark"]["id"] != primary["landmark_id"])

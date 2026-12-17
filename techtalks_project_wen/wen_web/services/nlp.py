@@ -258,37 +258,48 @@ def primary_landmark(
 ) -> dict | None:
     """Pick the landmark the driver should navigate to.
 
-    Rule: the first landmark in the text that the resolver could place on the map
+    Rule: the first landmark in the text that can be placed on the map
     (Lebanese directions start from the main landmark: "ba3d el kenise, tene share3...").
-    If none of them is on the map and ``find`` is given, each NER span is looked up on its
-    own (``find(span_text)``, e.g. the resolver's resolve_mention); the first one found wins.
-    Otherwise the first landmark mentioned, with no map match.
+    Each NER span is first looked up on its own with ``find`` (the resolver's
+    resolve_mention: it also weighs the area and category written in the text), then
+    matched against the full-text resolution. If none is on the map, the first landmark
+    mentioned, with no map match.
     Returns the span plus character offsets and the matching candidate id, or None.
     """
     spans = prediction.get("landmarks") or []
     if not spans:
         return None
     ranges = token_char_ranges(prediction["text"], prediction["tokens"])
-    located = []
-    for candidate in resolution.candidates:
-        start = resolution.text.find(candidate.matched_text)
-        if start >= 0:
-            located.append((start, start + len(candidate.matched_text), candidate.landmark.id))
 
     def describe(span, landmark_id):
         start = ranges[span["start_token"]][0]
         end = ranges[span["end_token"] - 1][1]
         return {**span, "start": start, "end": end, "text": prediction["text"][start:end], "landmark_id": landmark_id}
 
-    for span in spans:
-        start = ranges[span["start_token"]][0]
-        end = ranges[span["end_token"] - 1][1]
-        for c_start, c_end, landmark_id in located:
-            if c_start < end and start < c_end:  # the two ranges overlap
-                return describe(span, landmark_id)
     if find is not None:
         for span in spans:
             found = find(describe(span, None)["text"])
             if found is not None:
                 return describe(span, found.landmark.id)
+    for span in spans:
+        start, end = describe(span, None)["start"], describe(span, None)["end"]
+        for c_start, c_end, landmark_id in candidate_ranges(resolution):
+            if c_start < end and start < c_end:  # the two ranges overlap
+                return describe(span, landmark_id)
     return describe(spans[0], None)
+
+
+def candidate_ranges(resolution: Resolution) -> list[tuple[int, int, str]]:
+    """(start, end, landmark id) of each full-text candidate in the text."""
+    located = []
+    for candidate in resolution.candidates:
+        start = resolution.text.find(candidate.matched_text)
+        if start >= 0:
+            located.append((start, start + len(candidate.matched_text), candidate.landmark.id))
+    return located
+
+
+def span_char_ranges(prediction: NerPrediction) -> list[tuple[int, int]]:
+    """(start, end) in the text of each landmark the NER found."""
+    ranges = token_char_ranges(prediction["text"], prediction["tokens"])
+    return [(ranges[s["start_token"]][0], ranges[s["end_token"] - 1][1]) for s in prediction.get("landmarks") or []]

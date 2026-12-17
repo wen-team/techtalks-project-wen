@@ -23,7 +23,7 @@ from wen_web.services.mock_resolver import (
 )
 
 from . import models as orm
-from .ranking import find_area, normalize, parse_mention, rank_landmarks
+from .ranking import area_center, find_area, normalize, parse_mention, rank_landmarks
 
 MAX_CANDIDATES = 3
 CACHE_SECONDS = 300  # the index is rebuilt from the database at most every 5 minutes
@@ -151,13 +151,17 @@ class DbLandmarkResolver(LandmarkResolver):
     def resolve_mention(self, mention: str, text: str = "", near: tuple[float, float] | None = None) -> list[t.Candidate]:
         """Rank landmarks for one name the NER found, with rank_landmarks (name, category, area, distance).
 
-        The area can be anywhere in the full text ("kenise mar charbel, 2ab3d el forn, b Jdeideh"),
-        so when the mention has none, the area written in ``text`` is used.
+        The area can be in the mention ("Spinneys Achrafieh") or anywhere in the full text
+        ("kenise mar charbel, 2ab3d el forn, b Jdeideh"). Landmarks often carry a smaller area
+        (ABC is in "Mar Mitr", inside Achrafieh), so without ``near`` the centre of the written
+        area also counts as a place to be close to.
         """
-        area = None
-        if text and parse_mention(mention)[3] is None:
-            area = find_area(normalize(text).split())[0]
-        point = Point(near[1], near[0], srid=4326) if near else None
+        _full, stripped, _categories, area = parse_mention(mention)
+        if (area is None or not stripped) and text:
+            # no area in the mention, or the whole mention is an area name ("mar elias" is
+            # also a neighbourhood): use the area written elsewhere in the text, if any
+            area = find_area(normalize(text).split())[0] or area
+        point = Point(near[1], near[0], srid=4326) if near else area_center(area)
         return [
             t.Candidate(
                 landmark=_to_landmark(c.landmark),
