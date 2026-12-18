@@ -1,0 +1,36 @@
+# Global options
+{
+	email {$CERT_EMAIL}          # Let's Encrypt expiry notices
+	acme_ca https://acme-staging-v02.api.letsencrypt.org/directory   # uncomment while testing to avoid rate limits
+}
+
+# Shared security headers, imported by each site
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=3600; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# Static files
+# check white noise first
+# static.{$DOMAIN:localhost} {
+#     import security_headers
+# 	encode zstd gzip
+#     header /* Cache-Control "public, max-age=31536000, immutable"
+# 	header /* Access-Control-Allow-Origin "https://app.example.com"
+# }
+
+
+# Main Django app
+{$DOMAIN:localhost} {
+	import security_headers
+	encode zstd gzip
+	reverse_proxy web:8000 {
+		header_up Host {host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

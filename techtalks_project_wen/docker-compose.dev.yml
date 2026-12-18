@@ -1,6 +1,7 @@
 services:
   web:
     build: .
+    # command here is unnecessary in production, this runs the server in debug mode!
     command: python manage.py runserver 0.0.0.0:8000
     user: root # the image runs as a non-root user in production; dev/CI write into the mounted folder
     volumes:
@@ -31,8 +32,8 @@ services:
       dockerfile: wen_nlp/Dockerfile
     volumes:
       - ./models/landmark-ner:/models/landmark-ner:ro
-    expose:
-      - "8001" # reachable by the web container only; there is deliberately no "ports:" line
+    ports:
+      - 8001:8001 # reachable by the web container only; there is deliberately no "ports:" line
     restart: unless-stopped
 
   pgadmin4:

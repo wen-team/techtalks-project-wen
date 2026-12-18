@@ -1,0 +1,79 @@
+services:
+
+  caddy:
+    restart: always
+    image: caddy:2-alpine
+    ports: [ "80:80", "443:443" ]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    environment:
+      - CERT_EMAIL=${CERT_EMAIL}
+      # - DOMAIN=${DOMAIN}
+    networks:
+      - rproxy
+
+  web:
+    build: .
+    user: wen # the image runs as a non-root user in production; dev/CI write into the mounted folder
+    volumes:
+      - .:/usr/src/app/
+    ports:
+      - 8000:8000
+    env_file:
+      - ./.env.prod
+    depends_on:
+      - db
+
+    networks:
+      - rproxy
+      - backend
+
+  db:
+    image: postgis/postgis:${POSTGRES_MAJOR_VERSION}-master
+    restart: unless-stopped
+    expose:
+      - 5432
+    networks:
+      - backend
+    volumes:
+      - postgres_data:/var/lib/postgresql/
+    environment:
+      - POSTGRES_USER=${SQL_USER}
+      - POSTGRES_PASSWORD=${SQL_PASSWORD}
+      - POSTGRES_DB=${SQL_DATABASE}
+
+  nlp:
+    profiles: [ "nlp" ] # starts only when asked, so normal runs and CI never build the heavy image
+    build:
+      context: .
+      dockerfile: wen_nlp/Dockerfile
+    volumes:
+      - ./models/landmark-ner:/models/landmark-ner:ro
+    expose:
+      - 8001 # reachable by the web container only; there is deliberately no "ports:" line
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-${DEBIAN_VERSION}
+    container_name: my-redis
+    expose:
+      - 6379
+    networks:
+      - backend
+    volumes:
+      - redis_data:/data
+    environment:
+      - REDIS_ARGS=--requirepass ${REDIS_PASSWORD} --appendonly yes
+    restart: unless-stopped
+
+networks:
+  rproxy: {}
+  backend:
+    internal: true
+
+volumes:
+  postgres_data:
+  pgadmin_data:
+  redis_data:
+  caddy_data:
